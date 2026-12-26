@@ -106,7 +106,7 @@
   let playMode = 'solo'; // 'solo' | 'coop' | 'online'
   let netRole = null; // null | 'host' | 'guest'
 
-  // Craftable Weapons (음식 제외 모든 장비 제작 가능!)
+  // 12 Craftable Weapons (음식 제외 모든 장비 제작 가능!)
   const WEAPONS = [
     { id: 'sword', name: '검', icon: '🗡️', desc: '빠른 근접 베기 & 나무 캐기', cooldown: 0.33, baseDmg: 25, dmgPerLvl: 11, range: 78, woodCost: 2, scrapCost: 1 },
     { id: 'spear', name: '창', icon: '🔱', desc: '긴 사거리 직선 관통 찌르기', cooldown: 0.43, baseDmg: 30, dmgPerLvl: 13, range: 128, woodCost: 3, scrapCost: 1 },
@@ -115,6 +115,11 @@
     { id: 'rifle', name: '기관총', icon: '🔫', desc: '꾹 누르면 고속 자동 연사', cooldown: 0.11, baseDmg: 13, dmgPerLvl: 5, range: 480, woodCost: 1, scrapCost: 6 },
     { id: 'sniper', name: '저격총', icon: '🎯', desc: '초장거리 초강력 관통 저격', cooldown: 0.92, baseDmg: 68, dmgPerLvl: 24, range: 920, woodCost: 2, scrapCost: 7 },
     { id: 'bazooka', name: '바주카', icon: '🚀', desc: '거대한 화염 폭발 광역 로켓', cooldown: 1.25, baseDmg: 75, dmgPerLvl: 26, range: 520, woodCost: 0, scrapCost: 10 },
+    { id: 'axe', name: '전투 도끼', icon: '🪓', desc: '360° 회전 베기 & 나무/부품 2배 채집!', cooldown: 0.56, baseDmg: 38, dmgPerLvl: 15, range: 98, woodCost: 4, scrapCost: 2 },
+    { id: 'flamethrower', name: '화염방사기', icon: '🔥', desc: '꾹 누르면 연속 3D 불꽃 광역 방사!', cooldown: 0.09, baseDmg: 11, dmgPerLvl: 4, range: 260, woodCost: 0, scrapCost: 7 },
+    { id: 'laser', name: '레이저총', icon: '⚡', desc: '초고속 네온 플라즈마 관통 빔!', cooldown: 0.24, baseDmg: 30, dmgPerLvl: 12, range: 640, woodCost: 0, scrapCost: 9 },
+    { id: 'hammer', name: '번개 해머', icon: '🔨', desc: '대지 강타 광역 번개 폭발 + 강한 넉백!', cooldown: 0.78, baseDmg: 58, dmgPerLvl: 21, range: 150, woodCost: 3, scrapCost: 8 },
+    { id: 'minigun', name: '미니건', icon: '🌀', desc: '회전식 6연장 초고속 탄환 폭풍!', cooldown: 0.06, baseDmg: 11, dmgPerLvl: 4, range: 520, woodCost: 0, scrapCost: 13 },
   ];
 
   // Gatherable Foods (제작 불가, 채집/사냥으로 획득)
@@ -289,6 +294,8 @@
   const sharedRifleBoxGeo = new THREE.BoxGeometry(1.15, 0.22, 0.22);
   const sharedSniperBoxGeo = new THREE.BoxGeometry(2.6, 0.26, 0.26);
   const sharedEnemyOrbGeo = new THREE.SphereGeometry(0.65, 7, 7);
+  const sharedFlameOrbGeo = new THREE.SphereGeometry(0.75, 6, 6);
+  const sharedLaserBoxGeo = new THREE.BoxGeometry(3.0, 0.28, 0.28);
   const sharedArrowShaftGeo = new THREE.CylinderGeometry(0.08, 0.08, 2.8, 5);
   sharedArrowShaftGeo.rotateZ(Math.PI / 2);
   const sharedArrowTipGeo = new THREE.ConeGeometry(0.24, 0.75, 5);
@@ -445,8 +452,8 @@
       rad: 0,
       speed: 268,
       weaponIdx: -1,
-      craftedWeapons: [false, false, false, false, false, false, false],
-      weaponLevels: [1, 1, 1, 1, 1, 1, 1],
+      craftedWeapons: WEAPONS.map(() => false),
+      weaponLevels: WEAPONS.map(() => 1),
       attackCd: 0,
       attackAnim: 0,
       muzzleFlashTimer: 0,
@@ -687,8 +694,10 @@
       player.wood = saveData.wood || 0;
       player.scrap = saveData.scrap || 0;
       player.foods = { bread: 0, beef: 0, octopus: 0, berry: 0, ...(saveData.foods || {}) };
-      player.craftedWeapons = saveData.craftedWeapons || [false, false, false, false, false, false, false];
-      player.weaponLevels = saveData.weaponLevels || [1, 1, 1, 1, 1, 1, 1];
+      const savedCrafted = saveData.craftedWeapons || [];
+      const savedLevels = saveData.weaponLevels || [];
+      player.craftedWeapons = WEAPONS.map((_, i) => !!savedCrafted[i]);
+      player.weaponLevels = WEAPONS.map((_, i) => savedLevels[i] || 1);
       if (saveData.p1) applyActorSave(player, saveData.p1);
       if (saveData.p2 && player2) applyActorSave(player2, saveData.p2);
     }
@@ -1126,7 +1135,7 @@
     equipHazmatForAll(wasWearing ? '🦺 방호복을 100%로 수리했습니다!' : '🦺 부품으로 방호복을 제작해 착용했습니다!');
   }
 
-  function tryHarvestProps(actor, range) {
+  function tryHarvestProps(actor, range, bonusYield = 1) {
     for (const o of mapProps.obstacles) {
       if (o.skippedOnMobile) continue;
       if (o.type !== 'tree' && o.type !== 'deadTree' && o.type !== 'barrel') continue;
@@ -1137,7 +1146,7 @@
         let diff = a - actor.angle;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        if (Math.abs(diff) <= 1.2) {
+        if (Math.abs(diff) <= 1.35 || bonusYield > 1) {
           o.harvestLeft--;
           o.shakeTimer = 0.25;
           if (o.harvestLeft <= 0) o.regrowTimer = 25;
@@ -1145,11 +1154,11 @@
           const isWood = o.type === 'tree' || o.type === 'deadTree';
           spawnParticles3D(o.x, o.y, 2.2, isWood ? 0x92400e : 0x38bdf8, 8, 9);
           if (isWood) {
-            player.wood++;
-            addFloatingText(o.x, o.y, 4.4, '+1 🪵 나무', '#fbbf24', 15);
+            player.wood += bonusYield;
+            addFloatingText(o.x, o.y, 4.4, `+${bonusYield} 🪵 나무`, '#fbbf24', 15);
           } else {
-            player.scrap++;
-            addFloatingText(o.x, o.y, 3.6, '+1 ⚙️ 부품', '#38bdf8', 15);
+            player.scrap += bonusYield;
+            addFloatingText(o.x, o.y, 3.6, `+${bonusYield} ⚙️ 부품`, '#38bdf8', 15);
           }
           updateHud();
         }
@@ -1428,6 +1437,176 @@
         life: 1.15,
         mesh: rocketGrp,
       });
+    } else if (w.id === 'axe') {
+      // Battle Axe: 360° Whirlwind Slash + 2x Wood/Scrap Harvesting!
+      SoundFX.sword();
+      tryHarvestProps(actor, w.range, 2);
+      camShake = Math.max(camShake, 0.35);
+
+      const spinGeo = new THREE.RingGeometry(w.range * SCALE_3D * 0.4, w.range * SCALE_3D, 24);
+      spinGeo.rotateX(-Math.PI / 2);
+      const spinMesh = new THREE.Mesh(
+        spinGeo,
+        new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+      );
+      spinMesh.position.set(mapTo3DX(actor.x), 2.0 + actor.zHeight, mapTo3DZ(actor.y));
+      entityGroup.add(spinMesh);
+      swingEffects3D.push({ mesh: spinMesh, life: 0.22, maxLife: 0.22, expand: 1.15 });
+
+      const snap = [...enemies];
+      for (const e of snap) {
+        const dist = Math.hypot(e.x - actor.x, e.y - actor.y);
+        if (dist <= w.range + e.r) {
+          const a = Math.atan2(e.y - actor.y, e.x - actor.x);
+          damageEnemy(e, dmg, Math.cos(a) * 280, Math.sin(a) * 280);
+        }
+      }
+    } else if (w.id === 'flamethrower') {
+      // Flamethrower: Continuous 3D Piercing Fireball Stream!
+      SoundFX.flame();
+      actor.muzzleFlashTimer = 0.08;
+
+      const a = actor.angle + (Math.random() - 0.5) * 0.28;
+      const sx = actor.x + Math.cos(actor.angle) * 26;
+      const sy = actor.y + Math.sin(actor.angle) * 26;
+      const speed = 360 + Math.random() * 80;
+      const colorHex = Math.random() < 0.5 ? 0xf97316 : 0xfacc15;
+
+      const flameMesh = new THREE.Mesh(sharedFlameOrbGeo, getBasicMat(colorHex));
+      flameMesh.position.set(mapTo3DX(sx), 2.1 + actor.zHeight, mapTo3DZ(sy));
+      entityGroup.add(flameMesh);
+
+      projectiles.push({
+        friendly: true,
+        kind: 'flame',
+        x: sx,
+        y: sy,
+        vx: Math.cos(a) * speed,
+        vy: Math.sin(a) * speed,
+        r: 14,
+        dmg,
+        pierce: 4,
+        hitSet: new Set(),
+        life: 0.55,
+        mesh: flameMesh,
+      });
+    } else if (w.id === 'laser') {
+      // Plasma Laser Rifle: Ultra-fast Neon Cyan Piercing Beam!
+      SoundFX.laser();
+      actor.muzzleFlashTimer = 0.07;
+      camShake = Math.max(camShake, 0.2);
+
+      const a = actor.angle;
+      const sx = actor.x + Math.cos(a) * 28;
+      const sy = actor.y + Math.sin(a) * 28;
+      const speed = 1320;
+
+      const beamLen3D = 42;
+      const beamGeo = new THREE.CylinderGeometry(0.16, 0.16, beamLen3D, 6);
+      beamGeo.rotateZ(Math.PI / 2);
+      const beamMesh = new THREE.Mesh(
+        beamGeo,
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.82 })
+      );
+      const midX = sx + Math.cos(a) * (beamLen3D * 5);
+      const midY = sy + Math.sin(a) * (beamLen3D * 5);
+      beamMesh.position.set(mapTo3DX(midX), 2.15 + actor.zHeight, mapTo3DZ(midY));
+      beamMesh.rotation.y = -a;
+      entityGroup.add(beamMesh);
+      swingEffects3D.push({ mesh: beamMesh, life: 0.14, maxLife: 0.14 });
+
+      const boltMesh = new THREE.Mesh(sharedLaserBoxGeo, getBasicMat(0x7dd3fc));
+      boltMesh.position.set(mapTo3DX(sx), 2.15 + actor.zHeight, mapTo3DZ(sy));
+      boltMesh.rotation.y = -a;
+      entityGroup.add(boltMesh);
+
+      projectiles.push({
+        friendly: true,
+        kind: 'laser',
+        x: sx,
+        y: sy,
+        vx: Math.cos(a) * speed,
+        vy: Math.sin(a) * speed,
+        r: 8,
+        dmg,
+        pierce: 2 + Math.floor(lvl / 2),
+        hitSet: new Set(),
+        life: 0.58,
+        mesh: boltMesh,
+      });
+    } else if (w.id === 'hammer') {
+      // Thunder Hammer: Ground Smash + 3D Lightning Bolt Pillar + Electric Shockwave AOE!
+      SoundFX.thunder();
+      tryHarvestProps(actor, w.range, 2);
+      camShake = Math.max(camShake, 1.0);
+
+      const impactX = actor.x + Math.cos(actor.angle) * 58;
+      const impactY = actor.y + Math.sin(actor.angle) * 58;
+      const r3D = w.range * SCALE_3D;
+
+      const boltGeo = new THREE.CylinderGeometry(0.55, 0.9, 18, 6);
+      const boltMesh = new THREE.Mesh(
+        boltGeo,
+        new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.9 })
+      );
+      boltMesh.position.set(mapTo3DX(impactX), 9.0, mapTo3DZ(impactY));
+      entityGroup.add(boltMesh);
+      swingEffects3D.push({ mesh: boltMesh, life: 0.24, maxLife: 0.24 });
+
+      const shockGeo = new THREE.RingGeometry(r3D * 0.55, r3D, 24);
+      shockGeo.rotateX(-Math.PI / 2);
+      const shockMesh = new THREE.Mesh(
+        shockGeo,
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+      );
+      shockMesh.position.set(mapTo3DX(impactX), 0.35, mapTo3DZ(impactY));
+      entityGroup.add(shockMesh);
+      swingEffects3D.push({ mesh: shockMesh, life: 0.3, maxLife: 0.3, expand: 1.3 });
+
+      spawnParticles3D(impactX, impactY, 2.5, 0x38bdf8, 16, 16);
+      spawnParticles3D(impactX, impactY, 3.0, 0xfef08a, 10, 14);
+
+      const snap = [...enemies];
+      for (const e of snap) {
+        const dist = Math.hypot(e.x - impactX, e.y - impactY);
+        if (dist <= w.range + e.r) {
+          const a = Math.atan2(e.y - impactY, e.x - impactX);
+          damageEnemy(e, dmg, Math.cos(a) * 320, Math.sin(a) * 320);
+        }
+      }
+    } else if (w.id === 'minigun') {
+      // Rotating 6-Barrel Minigun: Insane Rapid Bullet Storm!
+      SoundFX.minigun();
+      actor.muzzleFlashTimer = 0.05;
+      camShake = Math.max(camShake, 0.12);
+      if (actor.model && actor.model.minigunBarrel) {
+        actor.model.minigunBarrel.rotation.z += 0.85;
+      }
+
+      const a = actor.angle + (Math.random() - 0.5) * 0.16;
+      const sx = actor.x + Math.cos(actor.angle) * 28;
+      const sy = actor.y + Math.sin(actor.angle) * 28;
+      const speed = 1020;
+
+      const bulletMesh = new THREE.Mesh(sharedRifleBoxGeo, getBasicMat(0xfacc15));
+      bulletMesh.position.set(mapTo3DX(sx), 2.1 + actor.zHeight, mapTo3DZ(sy));
+      bulletMesh.rotation.y = -a;
+      entityGroup.add(bulletMesh);
+
+      projectiles.push({
+        friendly: true,
+        kind: 'bullet',
+        x: sx,
+        y: sy,
+        vx: Math.cos(a) * speed,
+        vy: Math.sin(a) * speed,
+        r: 5,
+        dmg,
+        pierce: lvl >= 4 ? 1 : 0,
+        hitSet: new Set(),
+        life: 0.56,
+        mesh: bulletMesh,
+      });
     }
   }
 
@@ -1681,8 +1860,14 @@
       } else if (wId === 'spear') {
         m.rightArmPivot.position.z = 0.1 + Math.sin(p * Math.PI) * 1.4;
         m.rightArmPivot.rotation.y = 0;
-      } else if (wId === 'shotgun' || wId === 'rifle' || wId === 'sniper' || wId === 'bazooka') {
-        const kick = wId === 'rifle' ? 0.22 : wId === 'bazooka' ? 0.62 : 0.48;
+      } else if (wId === 'axe') {
+        m.rightArmPivot.rotation.y = (0.5 - p) * 4.2;
+        m.rightArmPivot.rotation.x = -0.25;
+      } else if (wId === 'hammer') {
+        m.rightArmPivot.rotation.x = -1.6 + (1 - p) * 2.1;
+        m.rightArmPivot.rotation.y = 0;
+      } else if (wId === 'shotgun' || wId === 'rifle' || wId === 'sniper' || wId === 'bazooka' || wId === 'flamethrower' || wId === 'laser' || wId === 'minigun') {
+        const kick = (wId === 'rifle' || wId === 'minigun' || wId === 'flamethrower') ? 0.18 : wId === 'bazooka' ? 0.62 : 0.42;
         m.rightArmPivot.rotation.x = -0.35 - Math.sin(p * Math.PI) * kick;
         m.rightArmPivot.position.z = 0.1 - Math.sin(p * Math.PI) * (kick * 0.75);
       }
@@ -1911,8 +2096,8 @@
       actor.angle = Math.atan2(nearest.y - actor.y, nearest.x - actor.x);
       return;
     }
-    // If holding fist/sword/spear and near a harvestable tree or barrel, aim at it!
-    const isMelee = actor.weaponIdx < 0 || actor.weaponIdx <= 1;
+    // If holding fist/sword/spear/axe/hammer and near a harvestable tree or barrel, aim at it!
+    const isMelee = actor.weaponIdx < 0 || actor.weaponIdx <= 1 || actor.weaponIdx === 7 || actor.weaponIdx === 10;
     if (isMelee) {
       let nearProp = null;
       let propDist = 140;
@@ -2841,7 +3026,10 @@
       if (slot) slot.classList.toggle('empty', cnt <= 0);
     }
 
-    const lvlIds = ['lvl-sword', 'lvl-spear', 'lvl-bow', 'lvl-shotgun', 'lvl-rifle', 'lvl-sniper', 'lvl-bazooka'];
+    const lvlIds = [
+      'lvl-sword', 'lvl-spear', 'lvl-bow', 'lvl-shotgun', 'lvl-rifle', 'lvl-sniper', 'lvl-bazooka',
+      'lvl-axe', 'lvl-flamethrower', 'lvl-laser', 'lvl-hammer', 'lvl-minigun',
+    ];
     let anyCraftable = false;
     document.querySelectorAll('.weapon-slot').forEach((slot, i) => {
       const owned = player.craftedWeapons[i];
@@ -3099,7 +3287,7 @@
       else if (state === 'craft') toggleCraftModal();
       else togglePause();
     } else if (state === 'playing') {
-      // 1P / Local Guest Controls
+      // 1P / Local Guest Controls (12 Weapons: 1~9, 0, -, =)
       if (e.code === 'Digit1') selectWeapon(0);
       if (e.code === 'Digit2') selectWeapon(1);
       if (e.code === 'Digit3') selectWeapon(2);
@@ -3107,14 +3295,19 @@
       if (e.code === 'Digit5') selectWeapon(4);
       if (e.code === 'Digit6') selectWeapon(5);
       if (e.code === 'Digit7') selectWeapon(6);
+      if (e.code === 'Digit8') selectWeapon(7);
+      if (e.code === 'Digit9') selectWeapon(8);
+      if (e.code === 'Digit0') selectWeapon(9);
+      if (e.code === 'Minus') selectWeapon(10);
+      if (e.code === 'Equal') selectWeapon(11);
       if (e.code === 'Tab') {
         e.preventDefault();
         cycleWeaponFor(getLocalPlayer(), 1);
       }
-      if (e.code === 'KeyZ' || e.code === 'Digit8') eatFood('bread');
-      if (e.code === 'KeyX' || e.code === 'Digit9') eatFood('beef');
-      if (e.code === 'KeyC' || e.code === 'Digit0') eatFood('octopus');
-      if (e.code === 'KeyF' || e.code === 'Minus') eatFood('berry');
+      if (e.code === 'KeyZ') eatFood('bread');
+      if (e.code === 'KeyX') eatFood('beef');
+      if (e.code === 'KeyC') eatFood('octopus');
+      if (e.code === 'KeyF') eatFood('berry');
       if (e.code === 'KeyE') upgradeCurrentWeapon();
       if (e.code === 'KeyH') craftOrRepairHazmat();
       if (e.code === 'KeyV') toggleCameraMode();

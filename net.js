@@ -45,7 +45,7 @@ const SaveSystem = (() => {
     const secs = Math.floor((s.gameTime || 0) % 60);
     const craftedCnt = (s.craftedWeapons || []).filter(Boolean).length;
     const coresDone = (s.cityCoreAlive ? 0 : 1) + (s.labCoreAlive ? 0 : 1);
-    return `${modeName} · ${diffNames[s.diff] || '보통'} · ${mins}분 ${secs}초 · 무기 ${craftedCnt}/7 · 오염원 ${coresDone}/2`;
+    return `${modeName} · ${diffNames[s.diff] || '보통'} · ${mins}분 ${secs}초 · 무기 ${craftedCnt}/12 · 오염원 ${coresDone}/2`;
   }
 
   return { hasSave, load, save, clear, getSummaryText };

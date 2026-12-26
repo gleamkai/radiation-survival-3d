@@ -902,6 +902,104 @@ const Models3D = (() => {
     bazookaMesh.visible = false;
     rightArmPivot.add(bazookaMesh);
 
+    // 3D Weapon 7: Battle Axe (전투 도끼)
+    const axeMesh = new THREE.Group();
+    const axShaft = makeCyl(0.12, 0.12, 3.8, 8, mats.darkWood);
+    axShaft.rotation.x = Math.PI / 2;
+    axShaft.position.z = 1.4;
+    const axBladeL = makeBox(1.15, 0.16, 1.35, mats.steel);
+    axBladeL.position.set(-0.65, 0, 2.75);
+    const axBladeR = makeBox(1.15, 0.16, 1.35, mats.steel);
+    axBladeR.position.set(0.65, 0, 2.75);
+    const axRim = makeBox(0.35, 0.24, 1.45, mats.gold, false, false);
+    axRim.position.set(0, 0, 2.75);
+    axeMesh.add(axShaft, axBladeL, axBladeR, axRim);
+    axeMesh.position.set(0, -0.68, 0.65);
+    axeMesh.visible = false;
+    rightArmPivot.add(axeMesh);
+
+    // 3D Weapon 8: Flamethrower (화염방사기)
+    const flameMesh = new THREE.Group();
+    const flTank = makeCyl(0.32, 0.32, 1.4, 8, makeMat({ color: 0xea580c }));
+    flTank.rotation.x = Math.PI / 2;
+    flTank.position.set(0, -0.22, 0.65);
+    const flBody = makeBox(0.36, 0.4, 1.6, mats.darkSteel);
+    flBody.position.set(0, 0.12, 0.9);
+    const flNozzle = makeCyl(0.14, 0.18, 1.85, 8, mats.steel);
+    flNozzle.rotation.x = Math.PI / 2;
+    flNozzle.position.set(0, 0.12, 2.4);
+    const flPilot = makeSphere(0.22, 6, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), false);
+    flPilot.position.set(0, 0.12, 3.4);
+    const flFlash = new THREE.Mesh(getSphereGeo(0.65, 7), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+    flFlash.position.set(0, 0.12, 3.6);
+    flFlash.visible = false;
+    flameMesh.add(flTank, flBody, flNozzle, flPilot, flFlash);
+    flameMesh.position.set(0, -0.6, 0.6);
+    flameMesh.visible = false;
+    rightArmPivot.add(flameMesh);
+
+    // 3D Weapon 9: Plasma Laser Rifle (레이저총)
+    const laserMesh = new THREE.Group();
+    const lsWhite = makeMat({ color: 0xe2e8f0 });
+    const lsCyan = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const lsBody = makeBox(0.34, 0.46, 2.1, lsWhite);
+    lsBody.position.set(0, 0.08, 0.95);
+    const lsCore = makeBox(0.4, 0.2, 1.35, lsCyan, false, false);
+    lsCore.position.set(0, 0.14, 1.15);
+    const lsBarrel = makeCyl(0.11, 0.14, 1.5, 8, mats.darkSteel);
+    lsBarrel.rotation.x = Math.PI / 2;
+    lsBarrel.position.set(0, 0.12, 2.55);
+    const lsFlash = new THREE.Mesh(getSphereGeo(0.48, 7), lsCyan);
+    lsFlash.position.set(0, 0.12, 3.45);
+    lsFlash.visible = false;
+    laserMesh.add(lsBody, lsCore, lsBarrel, lsFlash);
+    laserMesh.position.set(0, -0.6, 0.6);
+    laserMesh.visible = false;
+    rightArmPivot.add(laserMesh);
+
+    // 3D Weapon 10: Thunder Hammer (번개 해머)
+    const hammerMesh = new THREE.Group();
+    const hmShaft = makeCyl(0.13, 0.13, 3.6, 8, mats.darkWood);
+    hmShaft.rotation.x = Math.PI / 2;
+    hmShaft.position.z = 1.4;
+    const hmHead = makeBox(1.9, 1.15, 1.15, mats.steel);
+    hmHead.position.set(0, 0, 3.15);
+    const hmBand = makeBox(2.0, 0.35, 1.24, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), false, false);
+    hmBand.position.set(0, 0, 3.15);
+    const hmCap = makeBox(0.45, 1.25, 1.25, mats.gold, false, false);
+    hmCap.position.set(0, 0, 3.15);
+    hammerMesh.add(hmShaft, hmHead, hmBand, hmCap);
+    hammerMesh.position.set(0, -0.65, 0.65);
+    hammerMesh.visible = false;
+    rightArmPivot.add(hammerMesh);
+
+    // 3D Weapon 11: Rotating 6-Barrel Minigun (미니건)
+    const minigunMesh = new THREE.Group();
+    const mgBody = makeBox(0.55, 0.58, 1.4, mats.darkSteel);
+    mgBody.position.set(0, 0.0, 0.6);
+    const mgAmmo = makeBox(0.42, 0.65, 0.65, makeMat({ color: 0x3f6212 }));
+    mgAmmo.position.set(0, -0.52, 0.65);
+    const mgBarrelSpin = new THREE.Group();
+    mgBarrelSpin.position.set(0, 0.05, 2.35);
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI * 2 * i) / 6;
+      const b = makeCyl(0.06, 0.06, 2.25, 6, mats.steel, false, false);
+      b.rotation.x = Math.PI / 2;
+      b.position.set(Math.cos(a) * 0.2, Math.sin(a) * 0.2, 0);
+      mgBarrelSpin.add(b);
+    }
+    const mgRing = makeCyl(0.28, 0.28, 0.18, 8, mats.gold, false, false);
+    mgRing.rotation.x = Math.PI / 2;
+    mgRing.position.z = 0.65;
+    mgBarrelSpin.add(mgRing);
+    const mgFlash = new THREE.Mesh(getSphereGeo(0.52, 7), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    mgFlash.position.set(0, 0.05, 3.65);
+    mgFlash.visible = false;
+    minigunMesh.add(mgBody, mgAmmo, mgBarrelSpin, mgFlash);
+    minigunMesh.position.set(0, -0.62, 0.5);
+    minigunMesh.visible = false;
+    rightArmPivot.add(minigunMesh);
+
     bodyGroup.add(leftLeg, rightLeg, torso, backpack, head, cap, visor, hazmatGear, leftArm, rightArmPivot);
 
     function setHazmatVisual(active) {
@@ -934,13 +1032,17 @@ const Models3D = (() => {
       rightLeg,
       leftArm,
       rightArmPivot,
-      weapons: [swordMesh, spearMesh, bowMesh, shotgunMesh, rifleMesh, sniperMesh, bazookaMesh],
+      weapons: [swordMesh, spearMesh, bowMesh, shotgunMesh, rifleMesh, sniperMesh, bazookaMesh, axeMesh, flameMesh, laserMesh, hammerMesh, minigunMesh],
       loadedArrow,
+      minigunBarrel: mgBarrelSpin,
       muzzleFlashes: {
         shotgun: sgFlash,
         rifle: rfFlash,
         sniper: snFlash,
         bazooka: bzFlash,
+        flamethrower: flFlash,
+        laser: lsFlash,
+        minigun: mgFlash,
       },
       setHazmatVisual,
     };

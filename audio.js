@@ -124,6 +124,23 @@ const SoundFX = (() => {
       playNoise(0.38, 280, 0.28);
       playTone(110, 28, 0.42, 'sawtooth', 0.26);
     },
+    flame() {
+      playNoise(0.11, 520, 0.13);
+      playTone(140, 90, 0.1, 'sawtooth', 0.06);
+    },
+    laser() {
+      playTone(1250, 320, 0.12, 'sine', 0.14);
+      playTone(920, 240, 0.11, 'triangle', 0.09);
+    },
+    thunder() {
+      playNoise(0.28, 1900, 0.24);
+      playTone(320, 52, 0.3, 'sawtooth', 0.22);
+      setTimeout(() => playTone(740, 180, 0.14, 'square', 0.12), 40);
+    },
+    minigun() {
+      playNoise(0.045, 1900, 0.13);
+      playTone(240, 85, 0.045, 'square', 0.09);
+    },
     hit() {
       playTone(180, 65, 0.09, 'square', 0.12);
     },

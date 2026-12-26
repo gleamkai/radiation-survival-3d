@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <title>방사능에서 살아남기 3D</title>
-  <link rel="stylesheet" href="style.css?v=boss4" />
+  <link rel="stylesheet" href="style.css?v=weapons12" />
 </head>
 <body>
   <div id="game-wrapper">
@@ -127,8 +127,8 @@
 
       <!-- Bottom Bar: Weapons & Food & Upgrade & Hazmat -->
       <div class="hud-bottom">
-        <div class="hotbar-group">
-          <div class="group-tag">무기 (1~7 / Tab 전환)</div>
+        <div class="hotbar-group weapon-hotbar-group">
+          <div class="group-tag">무기 12종 (1~0 · - · = / Tab)</div>
           <div class="slots">
             <div class="slot weapon-slot active" data-weapon="0" title="검: 빠른 근접 베기">
               <span class="key-badge">1</span>
@@ -171,6 +171,36 @@
               <span class="slot-icon">🚀</span>
               <span class="slot-name">바주카</span>
               <span class="slot-lvl" id="lvl-bazooka">Lv.1</span>
+            </div>
+            <div class="slot weapon-slot" data-weapon="7" title="전투 도끼: 360° 회전 베기 & 재료 2배 채집">
+              <span class="key-badge">8</span>
+              <span class="slot-icon">🪓</span>
+              <span class="slot-name">도끼</span>
+              <span class="slot-lvl" id="lvl-axe">Lv.1</span>
+            </div>
+            <div class="slot weapon-slot" data-weapon="8" title="화염방사기: 연속 3D 화염 방사 광역 공격">
+              <span class="key-badge">9</span>
+              <span class="slot-icon">🔥</span>
+              <span class="slot-name">화염기</span>
+              <span class="slot-lvl" id="lvl-flamethrower">Lv.1</span>
+            </div>
+            <div class="slot weapon-slot" data-weapon="9" title="레이저총: 초고속 네온 플라즈마 관통 빔">
+              <span class="key-badge">0</span>
+              <span class="slot-icon">⚡</span>
+              <span class="slot-name">레이저</span>
+              <span class="slot-lvl" id="lvl-laser">Lv.1</span>
+            </div>
+            <div class="slot weapon-slot" data-weapon="10" title="번개 해머: 대지 강타 광역 번개 폭발">
+              <span class="key-badge">-</span>
+              <span class="slot-icon">🔨</span>
+              <span class="slot-name">해머</span>
+              <span class="slot-lvl" id="lvl-hammer">Lv.1</span>
+            </div>
+            <div class="slot weapon-slot" data-weapon="11" title="미니건: 회전식 6연장 초고속 탄환 폭풍">
+              <span class="key-badge">=</span>
+              <span class="slot-icon">🌀</span>
+              <span class="slot-name">미니건</span>
+              <span class="slot-lvl" id="lvl-minigun">Lv.1</span>
             </div>
           </div>
         </div>
@@ -256,7 +286,7 @@
             <ul>
               <li>🏃 <strong>WASD</strong> 이동 · <strong>Space</strong> 점프 · <strong>Shift</strong> 대시</li>
               <li>🎥 <strong>우클릭 드래그 / Q·R</strong> 3D 회전 · <strong>V</strong> 숄더뷰</li>
-              <li>⚔️ <strong>🛠️ 제작대 (B)</strong>: 나무(🪵)·부품(⚙️)으로 <strong>무기 7종 &amp; 방호복 전부 제작!</strong></li>
+              <li>⚔️ <strong>🛠️ 제작대 (B)</strong>: 나무(🪵)·부품(⚙️)으로 <strong>무기 12종 &amp; 방호복 전부 제작!</strong></li>
               <li>🪓 <strong>나무 캐기</strong>: 맨손·무기로 3D 나무를 때려 🪵 나무 채집 가능</li>
               <li>🍱 <strong>Z 빵 · X 소고기 · C 문어다리 · F 열매</strong> (채집·사냥으로 획득)</li>
             </ul>
@@ -316,7 +346,7 @@
           <button id="btn-close-craft" class="close-btn">✕ 닫기 (B)</button>
         </div>
         <p class="craft-sub">
-          음식을 제외한 <strong>모든 무기 7종과 방호복</strong>을 직접 제작·강화할 수 있어요! (나무를 때려 🪵 나무를 캐거나 몬스터·필드에서 ⚙️ 부품을 모으세요)
+          음식을 제외한 <strong>모든 무기 12종과 방호복</strong>을 직접 제작·강화할 수 있어요! (나무를 때려 🪵 나무를 캐거나 몬스터·필드에서 ⚙️ 부품을 모으세요)
         </p>
         <div id="craft-list" class="craft-grid"></div>
         <div class="craft-note">
@@ -376,10 +406,10 @@
 
   <script src="three.min.js"></script>
   <script src="peerjs.min.js"></script>
-  <script src="audio.js?v=boss4"></script>
-  <script src="map.js?v=boss4"></script>
-  <script src="net.js?v=boss4"></script>
-  <script src="models3d.js?v=boss4"></script>
-  <script src="game3d.js?v=boss4"></script>
+  <script src="audio.js?v=weapons12"></script>
+  <script src="map.js?v=weapons12"></script>
+  <script src="net.js?v=weapons12"></script>
+  <script src="models3d.js?v=weapons12"></script>
+  <script src="game3d.js?v=weapons12"></script>
 </body>
 </html>
