@@ -413,13 +413,14 @@ body {
   transform: translateY(-1px);
 }
 
-/* Radiation screen vignette */
+/* Radiation screen vignette (GPU-composited opacity, zero box-shadow repaint lag!) */
 #rad-vignette {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  box-shadow: inset 0 0 90px rgba(132, 204, 22, 0);
-  transition: box-shadow 0.25s ease;
+  opacity: 0;
+  box-shadow: inset 0 0 110px rgba(132, 204, 22, 0.9);
+  transition: opacity 0.2s ease;
 }
 
 /* Toast Notifications */

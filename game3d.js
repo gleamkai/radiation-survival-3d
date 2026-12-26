@@ -1882,8 +1882,8 @@
     updateCamera3D(dt);
     animateWorldAtmosphere(dt, localRad);
 
-    const vigAlpha = Math.max(localRad * 0.45, player2 && player2.rad > 55 ? ((player2.rad - 55) / 45) * 0.55 : 0);
-    radVignetteEl.style.boxShadow = `inset 0 0 ${70 + vigAlpha * 90}px rgba(132, 204, 22, ${vigAlpha.toFixed(2)})`;
+    const vigAlpha = Math.max(localRad * 0.55, player2 && player2.rad > 55 ? ((player2.rad - 55) / 45) * 0.65 : 0);
+    radVignetteEl.style.opacity = vigAlpha.toFixed(2);
     updateHud();
   }
 
@@ -2159,7 +2159,7 @@
       geigerTimer -= dt;
       if (geigerTimer <= 0) {
         SoundFX.geiger();
-        geigerTimer = Math.max(0.08, 0.55 - radLevel1 * 0.45);
+        geigerTimer = Math.max(0.24, 0.65 - radLevel1 * 0.4);
       }
     }
 
@@ -2457,119 +2457,6 @@
         continue;
       }
 
-      // Giant 3D Boss AI (3 Patterns: Ground Slam Shockwave, Plasma Barrage, Titan Charge!)
-      if (e.isBoss) {
-        if (e.mesh.userData.halo) e.mesh.userData.halo.rotation.z += dt * (e.enraged ? 3.5 : 1.8);
-        if (e.mesh.userData.chestCore) e.mesh.userData.chestCore.scale.setScalar(1 + Math.sin(gameTime * 6) * 0.14);
-
-        if (Math.hypot(e.vx, e.vy) > 4) {
-          tryMoveEntity(e, e.vx * dt, e.vy * dt, true);
-          e.vx *= Math.pow(0.05, dt);
-          e.vy *= Math.pow(0.05, dt);
-        }
-
-        const targetInBase = targetP ? Math.hypot(targetP.x - ZONES.base.x, targetP.y - ZONES.base.y) <= ZONES.base.r : true;
-        if (targetP && distToTarget < e.aggro && !targetInBase) {
-          const a = Math.atan2(targetP.y - e.y, targetP.x - e.x);
-          if (e.chargeTimer > 0) {
-            e.chargeTimer -= dt;
-            tryMoveEntity(e, e.chargeVx * dt, e.chargeVy * dt, true);
-            if (Math.random() < 0.7) {
-              spawnParticles3D(e.x, e.y, 2.5, e.enraged ? 0xef4444 : 0xa3e635, 2, 7);
-            }
-          } else {
-            e.facing = a;
-            const moveSpd = e.speed * (e.enraged ? 1.32 : 1.0);
-            tryMoveEntity(e, Math.cos(a) * moveSpd * dt, Math.sin(a) * moveSpd * dt, true);
-            e.walkCycle += dt * (e.enraged ? 8 : 5.5);
-          }
-
-          if (distToTarget < targetP.r + e.r + 6 && targetP.zHeight < 3.0) {
-            hurtActor(targetP, e.dmg, '최종 보스 「방사능 거신」의 공격에 쓰러졌습니다.');
-          }
-
-          // Boss Special Skills
-          e.skillTimer -= dt;
-          if (e.skillTimer <= 0 && e.chargeTimer <= 0) {
-            e.skillTimer = e.enraged ? 2.25 : 3.2;
-            const pattern = e.skillCycle % 3;
-            e.skillCycle++;
-
-            if (pattern === 0) {
-              // Pattern 1: Ground Slam Shockwave (Jump with Space to dodge!)
-              e.slamAnim = 0.45;
-              SoundFX.bossSlam();
-              camShake = Math.max(camShake, 1.25);
-              const blastR = e.enraged ? 235 : 195;
-              const ringGeo = new THREE.RingGeometry(blastR * SCALE_3D * 0.75, blastR * SCALE_3D, 32);
-              ringGeo.rotateX(-Math.PI / 2);
-              const ringMesh = new THREE.Mesh(
-                ringGeo,
-                new THREE.MeshBasicMaterial({
-                  color: e.enraged ? 0xef4444 : 0xa3e635,
-                  transparent: true,
-                  opacity: 0.9,
-                  side: THREE.DoubleSide,
-                })
-              );
-              ringMesh.position.set(mapTo3DX(e.x), 0.35, mapTo3DZ(e.y));
-              entityGroup.add(ringMesh);
-              swingEffects3D.push({ mesh: ringMesh, life: 0.42, maxLife: 0.42, expand: 1.35 });
-              spawnParticles3D(e.x, e.y, 1.5, e.enraged ? 0xef4444 : 0xa3e635, 22, 18);
-
-              for (const p of activePlayers) {
-                if (Math.hypot(p.x - e.x, p.y - e.y) <= blastR && p.zHeight < 1.3) {
-                  hurtActor(p, Math.round(e.dmg * 1.15), '방사능 거신의 대지 강타 충격파에 맞았습니다! (Space 점프로 회피!)');
-                }
-              }
-            } else if (pattern === 1) {
-              // Pattern 2: Radioactive Plasma Barrage
-              SoundFX.bossRoar();
-              const count = e.enraged ? 9 : 5;
-              const spread = e.enraged ? Math.PI * 1.5 : 1.15;
-              for (let k = 0; k < count; k++) {
-                const off = count === 1 ? 0 : (k / (count - 1) - 0.5) * spread;
-                const oa = a + off;
-                spawnEnemyOrb(e.x + Math.cos(oa) * (e.r + 8), e.y + Math.sin(oa) * (e.r + 8), oa, e.enraged ? 285 : 240, e.dmg, e.enraged ? 0xef4444 : 0xa3e635);
-              }
-            } else {
-              // Pattern 3: Titan Charge!
-              SoundFX.bossRoar();
-              e.facing = a;
-              const cSpd = e.enraged ? 390 : 320;
-              e.chargeVx = Math.cos(a) * cSpd;
-              e.chargeVy = Math.sin(a) * cSpd;
-              e.chargeTimer = 0.62;
-              addFloatingText(e.x, e.y, 12.2, '⚡ 거신 돌진!', '#f87171', 18);
-            }
-          }
-        } else {
-          // Patrol inside Radiation Zone
-          e.wanderTimer -= dt;
-          if (e.wanderTimer <= 0) {
-            e.wanderTimer = 2.2 + Math.random() * 2.0;
-            const dHome = Math.hypot(e.homeX - e.x, e.homeY - e.y);
-            e.wanderAngle = dHome > 180 ? Math.atan2(e.homeY - e.y, e.homeX - e.x) : Math.random() * Math.PI * 2;
-          }
-          e.facing = e.wanderAngle;
-          tryMoveEntity(e, Math.cos(e.wanderAngle) * e.speed * 0.35 * dt, Math.sin(e.wanderAngle) * e.speed * 0.35 * dt, true);
-          e.walkCycle += dt * 3;
-        }
-
-        // Boss 3D Animation
-        if (e.slamAnim > 0) e.slamAnim = Math.max(0, e.slamAnim - dt);
-        const stomp = Math.sin(e.walkCycle) * 0.5;
-        if (e.mesh.userData.legL) e.mesh.userData.legL.rotation.x = stomp;
-        if (e.mesh.userData.legR) e.mesh.userData.legR.rotation.x = -stomp;
-        if (e.mesh.userData.armL) e.mesh.userData.armL.rotation.x = e.slamAnim > 0 ? -1.8 : -stomp * 0.7;
-        if (e.mesh.userData.armR) e.mesh.userData.armR.rotation.x = e.slamAnim > 0 ? -1.8 : stomp * 0.7;
-
-        const jumpLift = e.slamAnim > 0 ? Math.sin((e.slamAnim / 0.45) * Math.PI) * 3.2 : Math.abs(stomp) * 0.4;
-        e.mesh.position.set(mapTo3DX(e.x), jumpLift, mapTo3DZ(e.y));
-        e.mesh.rotation.y = Math.PI / 2 - e.facing;
-        continue;
-      }
-
       if (pr.friendly) {
         let remove = false;
         for (const e of enemies) {
@@ -2650,8 +2537,8 @@
       }
     }
 
-    const vigAlpha = Math.max(radLevel1 * 0.45, player.rad > 55 ? ((player.rad - 55) / 45) * 0.55 : 0);
-    radVignetteEl.style.boxShadow = `inset 0 0 ${70 + vigAlpha * 90}px rgba(132, 204, 22, ${vigAlpha.toFixed(2)})`;
+    const vigAlpha = Math.max(radLevel1 * 0.55, player.rad > 55 ? ((player.rad - 55) / 45) * 0.65 : 0);
+    radVignetteEl.style.opacity = vigAlpha.toFixed(2);
 
     // Throttle DOM HUD updates to 10Hz to prevent browser layout thrashing!
     hudUpdateTimer += dt;
