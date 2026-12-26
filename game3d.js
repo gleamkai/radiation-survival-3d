@@ -133,12 +133,17 @@
 
   const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.5, 440);
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   container.appendChild(renderer.domElement);
+
+  renderer.domElement.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    showToast('⚠️ 그래픽 장치가 잠시 재시작되었습니다. 잠시만 기다려 주세요.', 'warn');
+  });
 
   const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3f6212, 0.72);
   scene.add(hemiLight);
@@ -146,8 +151,8 @@
   const sunLight = new THREE.DirectionalLight(0xfff7ed, 1.05);
   sunLight.position.set(55, 85, 45);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.width = 2048;
-  sunLight.shadow.mapSize.height = 2048;
+  sunLight.shadow.mapSize.width = 1024;
+  sunLight.shadow.mapSize.height = 1024;
   sunLight.shadow.camera.near = 10;
   sunLight.shadow.camera.far = 230;
   const dShadow = 72;
@@ -228,6 +233,9 @@
   let mouseDown = false;
   let gameTime = 0;
   let autoSaveTimer = 0;
+  let hudUpdateTimer = 0;
+  let minimapUpdateTimer = 0;
+  let lastBuffsHtml = '';
   let radSpread = 0.04;
   let geigerTimer = 0;
   let spawnTimer = 0;
@@ -269,12 +277,50 @@
     });
   }
 
+  // Shared reusable Geometries & Material Cache (prevents WebGL GPU memory leaks & freezes!)
   const particleGeo = new THREE.BoxGeometry(0.45, 0.45, 0.45);
+  const sharedBulletSphereGeo = new THREE.SphereGeometry(0.28, 6, 6);
+  const sharedRifleBoxGeo = new THREE.BoxGeometry(1.15, 0.22, 0.22);
+  const sharedSniperBoxGeo = new THREE.BoxGeometry(2.6, 0.26, 0.26);
+  const sharedEnemyOrbGeo = new THREE.SphereGeometry(0.65, 7, 7);
+  const sharedArrowShaftGeo = new THREE.CylinderGeometry(0.08, 0.08, 2.8, 5);
+  sharedArrowShaftGeo.rotateZ(Math.PI / 2);
+  const sharedArrowTipGeo = new THREE.ConeGeometry(0.24, 0.75, 5);
+  sharedArrowTipGeo.rotateZ(-Math.PI / 2);
+  const sharedRocketBodyGeo = new THREE.CylinderGeometry(0.26, 0.26, 1.8, 7);
+  sharedRocketBodyGeo.rotateZ(Math.PI / 2);
+  const sharedRocketTipGeo = new THREE.ConeGeometry(0.32, 0.85, 7);
+  sharedRocketTipGeo.rotateZ(-Math.PI / 2);
+  const sharedRocketFlameGeo = new THREE.SphereGeometry(0.34, 6, 6);
+  const sharedGuestProjGeo = new THREE.SphereGeometry(0.45, 6, 6);
+  const sharedGuestPickupGeo = new THREE.OctahedronGeometry(0.75, 0);
+
+  const basicMatCache = new Map();
+  function getBasicMat(hex) {
+    let m = basicMatCache.get(hex);
+    if (!m) {
+      m = new THREE.MeshBasicMaterial({ color: hex });
+      basicMatCache.set(hex, m);
+    }
+    return m;
+  }
+
+  function disposeEffectMesh(mesh) {
+    if (!mesh) return;
+    if (mesh.geometry) mesh.geometry.dispose();
+    if (mesh.material && !Array.from(basicMatCache.values()).includes(mesh.material)) {
+      mesh.material.dispose();
+    }
+  }
+
   function spawnParticles3D(wx, wy, heightY, hexColor, count = 10, speed = 11) {
-    const mat = new THREE.MeshBasicMaterial({ color: hexColor });
+    // Cap total active particles to keep 60fps smooth!
+    const allowed = Math.max(0, Math.min(count, 90 - particles3D.length));
+    if (allowed <= 0) return;
+    const mat = getBasicMat(hexColor);
     const bx = mapTo3DX(wx);
     const bz = mapTo3DZ(wy);
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < allowed; i++) {
       const m = new THREE.Mesh(particleGeo, mat);
       m.position.set(bx, heightY, bz);
       const a = Math.random() * Math.PI * 2;
@@ -285,8 +331,8 @@
         vx: Math.cos(a) * spd,
         vy: 3.5 + Math.random() * 7,
         vz: Math.sin(a) * spd,
-        life: 0.35 + Math.random() * 0.35,
-        maxLife: 0.7,
+        life: 0.32 + Math.random() * 0.28,
+        maxLife: 0.6,
       });
     }
   }
@@ -1121,16 +1167,8 @@
       const finalDmg = Math.round(dmg * (charged ? 1.85 : 1.0));
 
       const arrowGrp = new THREE.Group();
-      const shaft = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.08, 0.08, 2.8, 6),
-        new THREE.MeshBasicMaterial({ color: charged ? 0xfde047 : 0xf8fafc })
-      );
-      shaft.rotation.z = Math.PI / 2;
-      const tip = new THREE.Mesh(
-        new THREE.ConeGeometry(0.24, 0.75, 5),
-        new THREE.MeshBasicMaterial({ color: charged ? 0xfacc15 : 0x38bdf8 })
-      );
-      tip.rotation.z = -Math.PI / 2;
+      const shaft = new THREE.Mesh(sharedArrowShaftGeo, getBasicMat(charged ? 0xfde047 : 0xf8fafc));
+      const tip = new THREE.Mesh(sharedArrowTipGeo, getBasicMat(charged ? 0xfacc15 : 0x38bdf8));
       tip.position.x = 1.65;
       arrowGrp.add(shaft, tip);
 
@@ -1170,10 +1208,7 @@
         const offset = pellets === 1 ? 0 : (i / (pellets - 1) - 0.5) * spread;
         const a = actor.angle + offset;
         const speed = 780;
-        const bulletMesh = new THREE.Mesh(
-          new THREE.SphereGeometry(0.28, 6, 6),
-          new THREE.MeshBasicMaterial({ color: 0xfde047 })
-        );
+        const bulletMesh = new THREE.Mesh(sharedBulletSphereGeo, getBasicMat(0xfde047));
         bulletMesh.scale.set(1.8, 0.9, 0.9);
         bulletMesh.position.set(mapTo3DX(sx), 2.15 + actor.zHeight, mapTo3DZ(sy));
         bulletMesh.rotation.y = -a;
@@ -1204,10 +1239,7 @@
       const sy = actor.y + Math.sin(actor.angle) * 25;
       const speed = 940;
 
-      const bulletMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(1.15, 0.22, 0.22),
-        new THREE.MeshBasicMaterial({ color: 0xfef08a })
-      );
+      const bulletMesh = new THREE.Mesh(sharedRifleBoxGeo, getBasicMat(0xfef08a));
       bulletMesh.position.set(mapTo3DX(sx), 2.15 + actor.zHeight, mapTo3DZ(sy));
       bulletMesh.rotation.y = -a;
       entityGroup.add(bulletMesh);
@@ -1250,10 +1282,7 @@
       entityGroup.add(beamMesh);
       swingEffects3D.push({ mesh: beamMesh, life: 0.22, maxLife: 0.22 });
 
-      const bulletMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(2.6, 0.26, 0.26),
-        new THREE.MeshBasicMaterial({ color: 0x7dd3fc })
-      );
+      const bulletMesh = new THREE.Mesh(sharedSniperBoxGeo, getBasicMat(0x7dd3fc));
       bulletMesh.position.set(mapTo3DX(sx), 2.2 + actor.zHeight, mapTo3DZ(sy));
       bulletMesh.rotation.y = -a;
       entityGroup.add(bulletMesh);
@@ -1283,21 +1312,10 @@
       const speed = 460;
 
       const rocketGrp = new THREE.Group();
-      const rBody = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.26, 0.26, 1.8, 8),
-        new THREE.MeshStandardMaterial({ color: 0x475569 })
-      );
-      rBody.rotation.z = Math.PI / 2;
-      const rTip = new THREE.Mesh(
-        new THREE.ConeGeometry(0.32, 0.85, 8),
-        new THREE.MeshBasicMaterial({ color: 0xef4444 })
-      );
-      rTip.rotation.z = -Math.PI / 2;
+      const rBody = new THREE.Mesh(sharedRocketBodyGeo, Models3D.mats.darkSteel);
+      const rTip = new THREE.Mesh(sharedRocketTipGeo, getBasicMat(0xef4444));
       rTip.position.x = 1.25;
-      const rFlame = new THREE.Mesh(
-        new THREE.SphereGeometry(0.34, 6, 6),
-        new THREE.MeshBasicMaterial({ color: 0xf97316 })
-      );
+      const rFlame = new THREE.Mesh(sharedRocketFlameGeo, getBasicMat(0xf97316));
       rFlame.position.x = -1.1;
       rocketGrp.add(rBody, rTip, rFlame);
       rocketGrp.position.set(mapTo3DX(sx), 2.3 + actor.zHeight, mapTo3DZ(sy));
@@ -1636,14 +1654,8 @@
   }
 
   function animateWorldAtmosphere(dt, radLevel) {
-    const posAttr = world3D.seaMesh.geometry.attributes.position;
-    for (let i = 0; i < posAttr.count; i++) {
-      const vx = posAttr.getX(i);
-      const vz = posAttr.getZ(i);
-      const wave = Math.sin(vx * 0.09 + gameTime * 2.1) * 0.32 + Math.cos(vz * 0.08 + gameTime * 1.7) * 0.28;
-      posAttr.setY(i, wave);
-    }
-    posAttr.needsUpdate = true;
+    // Lightweight smooth sea tide bobbing (zero per-frame CPU vertex buffer upload!)
+    world3D.seaMesh.position.y = -1.2 + Math.sin(gameTime * 1.8) * 0.24;
 
     const flick = 1 + Math.sin(gameTime * 16) * 0.14;
     world3D.flameOuter.scale.set(flick, 0.9 + Math.cos(gameTime * 13) * 0.16, flick);
@@ -1910,27 +1922,40 @@
       }
     }
 
-    // Simple Projectile Visual Sync
-    for (const m of guestProjMeshes) entityGroup.remove(m);
-    guestProjMeshes = [];
-    for (const sp of snap.projectiles) {
-      const pm = new THREE.Mesh(
-        new THREE.SphereGeometry(sp.friendly ? 0.35 : 0.6, 6, 6),
-        new THREE.MeshBasicMaterial({ color: sp.friendly ? 0xfde047 : 0xa3e635 })
-      );
-      pm.position.set(mapTo3DX(sp.x), 2.1, mapTo3DZ(sp.y));
+    // Lightweight Pooled Projectile Visual Sync (zero GPU leaks!)
+    while (guestProjMeshes.length < snap.projectiles.length) {
+      const pm = new THREE.Mesh(sharedGuestProjGeo, getBasicMat(0xfde047));
       entityGroup.add(pm);
       guestProjMeshes.push(pm);
     }
+    for (let i = 0; i < guestProjMeshes.length; i++) {
+      const pm = guestProjMeshes[i];
+      if (i < snap.projectiles.length) {
+        const sp = snap.projectiles[i];
+        pm.visible = true;
+        pm.material = getBasicMat(sp.friendly ? 0xfde047 : 0xa3e635);
+        pm.position.set(mapTo3DX(sp.x), 2.1, mapTo3DZ(sp.y));
+      } else {
+        pm.visible = false;
+      }
+    }
 
-    // Simple Pickup Visual Sync
-    for (const m of guestPickupMeshes) entityGroup.remove(m);
-    guestPickupMeshes = [];
-    for (const pk of snap.pickups) {
-      const pm = Models3D.createPickup3D(pk.kind, pk.food);
-      pm.position.set(mapTo3DX(pk.x), 1.15, mapTo3DZ(pk.y));
+    // Lightweight Pooled Pickup Visual Sync (zero GPU leaks!)
+    while (guestPickupMeshes.length < snap.pickups.length) {
+      const pm = new THREE.Mesh(sharedGuestPickupGeo, getBasicMat(0xfacc15));
       entityGroup.add(pm);
       guestPickupMeshes.push(pm);
+    }
+    for (let i = 0; i < guestPickupMeshes.length; i++) {
+      const pm = guestPickupMeshes[i];
+      if (i < snap.pickups.length) {
+        const pk = snap.pickups[i];
+        pm.visible = true;
+        pm.material = getBasicMat(pk.kind === 'scrap' ? 0x38bdf8 : pk.kind === 'wood' ? 0xd97706 : pk.kind === 'hazmat' ? 0x4ade80 : 0xfacc15);
+        pm.position.set(mapTo3DX(pk.x), 1.2, mapTo3DZ(pk.y));
+      } else {
+        pm.visible = false;
+      }
     }
     if (state === 'craft') renderCraftModal();
   }
@@ -2574,6 +2599,7 @@
       if (s.expand) s.mesh.scale.setScalar(1 + (1 - ratio) * (s.expand - 1));
       if (s.life <= 0) {
         entityGroup.remove(s.mesh);
+        disposeEffectMesh(s.mesh);
         swingEffects3D.splice(i, 1);
       }
     }
@@ -2614,14 +2640,17 @@
 
     const vigAlpha = Math.max(radLevel1 * 0.45, player.rad > 55 ? ((player.rad - 55) / 45) * 0.55 : 0);
     radVignetteEl.style.boxShadow = `inset 0 0 ${70 + vigAlpha * 90}px rgba(132, 204, 22, ${vigAlpha.toFixed(2)})`;
-    updateHud();
+
+    // Throttle DOM HUD updates to 10Hz to prevent browser layout thrashing!
+    hudUpdateTimer += dt;
+    if (hudUpdateTimer >= 0.1) {
+      hudUpdateTimer = 0;
+      updateHud();
+    }
   }
 
   function spawnEnemyOrb(x, y, angle, speed, dmg, hex) {
-    const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(0.65, 8, 8),
-      new THREE.MeshBasicMaterial({ color: hex })
-    );
+    const mesh = new THREE.Mesh(sharedEnemyOrbGeo, getBasicMat(hex));
     mesh.position.set(mapTo3DX(x), 2.1, mapTo3DZ(y));
     entityGroup.add(mesh);
     projectiles.push({
@@ -2832,7 +2861,10 @@
     if (local.hazmat > 0) buffsHtml += `<span class="buff-chip">🦺 방호복 보호중 (${Math.ceil(local.hazmat)}%)</span>`;
     if (local.atkBuff > 0) buffsHtml += `<span class="buff-chip">🥩 공격력↑ ${Math.ceil(local.atkBuff)}초</span>`;
     if (local.spdBuff > 0) buffsHtml += `<span class="buff-chip">🐙 이동속도↑ ${Math.ceil(local.spdBuff)}초</span>`;
-    buffBarEl.innerHTML = buffsHtml;
+    if (buffsHtml !== lastBuffsHtml) {
+      lastBuffsHtml = buffsHtml;
+      buffBarEl.innerHTML = buffsHtml;
+    }
   }
 
   function renderBlueprintMap(targetCtx, w, h, detailed = false) {
@@ -2974,30 +3006,37 @@
   // ==================== ANIMATION LOOP ====================
   let lastTime = performance.now();
   function animate(now) {
+    requestAnimationFrame(animate);
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
 
-    if (state === 'title') {
-      gameTime += dt;
-      const a = gameTime * 0.14;
-      camera.position.set(Math.sin(a) * 120, 68, Math.cos(a) * 135);
-      camera.lookAt(5, 0, 5);
-      animateWorldAtmosphere(dt, 0.08);
-    } else if (state === 'playing') {
-      update(dt);
-    }
-
-    renderer.render(scene, camera);
-    render2DOverlay();
-
-    if (player) {
-      renderBlueprintMap(miniCtx, miniCanvas.width, miniCanvas.height, false);
-      if (state === 'map') {
-        renderBlueprintMap(bigMapCtx, bigMapCanvas.width, bigMapCanvas.height, true);
+    try {
+      if (state === 'title') {
+        gameTime += dt;
+        const a = gameTime * 0.14;
+        camera.position.set(Math.sin(a) * 120, 68, Math.cos(a) * 135);
+        camera.lookAt(5, 0, 5);
+        animateWorldAtmosphere(dt, 0.08);
+      } else if (state === 'playing') {
+        update(dt);
       }
-    }
 
-    requestAnimationFrame(animate);
+      renderer.render(scene, camera);
+      render2DOverlay();
+
+      if (player) {
+        minimapUpdateTimer += dt;
+        if (minimapUpdateTimer >= 0.12) {
+          minimapUpdateTimer = 0;
+          renderBlueprintMap(miniCtx, miniCanvas.width, miniCanvas.height, false);
+          if (state === 'map') {
+            renderBlueprintMap(bigMapCtx, bigMapCanvas.width, bigMapCanvas.height, true);
+          }
+        }
+      }
+    } catch (err) {
+      console.error('Frame error:', err);
+    }
   }
   requestAnimationFrame(animate);
 

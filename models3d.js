@@ -114,8 +114,8 @@ const Models3D = (() => {
     const worldGroup = new THREE.Group();
     scene.add(worldGroup);
 
-    // 1. Animated 3D Sea (바다)
-    const seaGeo = new THREE.PlaneGeometry(520, 520, 56, 56);
+    // 1. Lightweight 3D Sea (바다) - low poly for silky 60fps on laptops & phones!
+    const seaGeo = new THREE.PlaneGeometry(520, 520, 16, 16);
     seaGeo.rotateX(-Math.PI / 2);
     const seaMat = new THREE.MeshStandardMaterial({
       color: 0x0284c7,
@@ -125,7 +125,7 @@ const Models3D = (() => {
     });
     const seaMesh = new THREE.Mesh(seaGeo, seaMat);
     seaMesh.position.y = -1.2;
-    seaMesh.receiveShadow = true;
+    seaMesh.receiveShadow = false;
     worldGroup.add(seaMesh);
 
     // 2. Extruded 3D Island Landmass from ISLAND_POLY!
@@ -471,24 +471,23 @@ const Models3D = (() => {
       glow.position.y = 2.4;
       g.add(wall, stripe, glow);
     } else if (o.type === 'tree') {
-      // Lush 3D Pine / Forest Tree
-      const trunk = makeCyl(0.45, 0.65, 2.8, 8, mats.darkWood);
+      // Lush 3D Pine / Forest Tree (lightweight shadow)
+      const trunk = makeCyl(0.45, 0.65, 2.8, 6, mats.darkWood, false, true);
       trunk.position.y = 1.4;
-      const c1 = new THREE.Mesh(new THREE.ConeGeometry(2.5, 3.8, 8), mats.leafDark);
+      const c1 = new THREE.Mesh(new THREE.ConeGeometry(2.5, 3.8, 7), mats.leafDark);
       c1.position.y = 3.6;
       c1.castShadow = true;
-      const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.9, 3.2, 8), mats.leafLight);
+      const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.9, 3.2, 7), mats.leafLight);
       c2.position.y = 5.4;
-      c2.castShadow = true;
       g.add(trunk, c1, c2);
     } else if (o.type === 'deadTree') {
       // Twisted Dead Radiation Tree
-      const trunk = makeCyl(0.32, 0.55, 4.2, 7, mats.darkWood);
+      const trunk = makeCyl(0.32, 0.55, 4.2, 6, mats.darkWood, false, true);
       trunk.position.y = 2.1;
-      const b1 = makeCyl(0.14, 0.24, 2.2, 6, mats.darkWood);
+      const b1 = makeCyl(0.14, 0.24, 2.2, 5, mats.darkWood, false, false);
       b1.position.set(0.8, 3.2, 0);
       b1.rotation.z = -0.75;
-      const b2 = makeCyl(0.14, 0.24, 2.0, 6, mats.darkWood);
+      const b2 = makeCyl(0.14, 0.24, 2.0, 5, mats.darkWood, false, false);
       b2.position.set(-0.7, 3.6, 0.4);
       b2.rotation.z = 0.8;
       g.add(trunk, b1, b2);
@@ -496,15 +495,14 @@ const Models3D = (() => {
       const r1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.8, 0), mats.rock);
       r1.scale.set(1.1, 0.72, 0.95);
       r1.position.y = 0.95;
-      r1.castShadow = true;
       r1.receiveShadow = true;
       g.add(r1);
     } else if (o.type === 'barrel') {
-      const body = makeCyl(0.95, 0.95, 2.1, 12, mats.yellowStripe);
+      const body = makeCyl(0.95, 0.95, 2.1, 10, mats.yellowStripe, false, true);
       body.position.y = 1.05;
-      const band = makeCyl(1.0, 1.0, 0.3, 12, mats.darkSteel);
+      const band = makeCyl(1.0, 1.0, 0.3, 10, mats.darkSteel, false, false);
       band.position.y = 1.05;
-      const topGlow = makeCyl(0.7, 0.7, 0.12, 12, mats.radGlow, false, false);
+      const topGlow = makeCyl(0.7, 0.7, 0.12, 10, mats.radGlow, false, false);
       topGlow.position.y = 2.12;
       g.add(body, band, topGlow);
     }
