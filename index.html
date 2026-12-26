@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>방사능에서 살아남기 3D</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-wrapper">
+    <!-- Three.js 3D WebGL Canvas Container -->
+    <div id="canvas-container"></div>
+    <!-- 2D Overlay for crisp 3D-projected floating damage/item text & enemy HP bars -->
+    <canvas id="overlayCanvas"></canvas>
+
+    <!-- HUD Overlay -->
+    <div id="hud" class="hidden">
+      <!-- Top Left: Status Bars & Missions -->
+      <div class="hud-top-left">
+        <div class="status-panel">
+          <div class="stat-row">
+            <span class="stat-icon">❤️</span>
+            <span class="stat-label">체력</span>
+            <div class="bar-bg"><div id="hp-bar" class="bar-fill hp"></div></div>
+            <span id="hp-text" class="stat-val">100/100</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-icon">🍖</span>
+            <span class="stat-label">배고픔</span>
+            <div class="bar-bg"><div id="hunger-bar" class="bar-fill hunger"></div></div>
+            <span id="hunger-text" class="stat-val">100/100</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-icon">☢️</span>
+            <span class="stat-label">방사능</span>
+            <div class="bar-bg"><div id="rad-bar" class="bar-fill rad"></div></div>
+            <span id="rad-text" class="stat-val">0%</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-icon">🦺</span>
+            <span class="stat-label">방호복</span>
+            <div class="bar-bg"><div id="suit-bar" class="bar-fill suit"></div></div>
+            <span id="suit-text" class="stat-val">미착용</span>
+          </div>
+        </div>
+
+        <div class="mission-panel">
+          <div class="panel-title">🎯 3D 생존 목표</div>
+          <div id="mission-city" class="mission-item">⬜ 폐도시 방사능 오염원 파괴</div>
+          <div id="mission-lab" class="mission-item">⬜ 핵 실험실 원자로 파괴</div>
+          <div class="zone-indicator">현재 위치: <strong id="current-zone">안전 기지 (집)</strong></div>
+          <div id="rad-spread-info" class="spread-info">☢️ 방사능 확산도: 0%</div>
+        </div>
+
+        <div id="buff-bar" class="buff-bar"></div>
+      </div>
+
+      <!-- Top Center: 2P Partner Status & Online Room Badge -->
+      <div class="hud-top-center">
+        <div id="room-badge" class="room-badge hidden">🌐 온라인 방 코드: <strong id="room-code-display">----</strong> <span id="room-status-text">(대기중)</span></div>
+        <div id="p2-hud" class="p2-panel hidden">
+          <div class="p2-header">
+            <span>🧡 2P 파트너</span>
+            <span id="p2-weapon-label" class="p2-weapon">맨손</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-icon">❤️</span>
+            <div class="bar-bg"><div id="p2-hp-bar" class="bar-fill hp"></div></div>
+            <span id="p2-hp-text" class="stat-val">100/100</span>
+          </div>
+          <div class="p2-sub">
+            <span id="p2-rad-text">☢️ 0%</span>
+            <span id="p2-suit-text">🦺 미착용</span>
+            <span id="p2-state-text"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top Right: Minimap & Controls -->
+      <div class="hud-top-right">
+        <div class="minimap-container" id="minimap-box" title="클릭하거나 M 키로 전체 지도 보기">
+          <canvas id="minimapCanvas" width="168" height="200"></canvas>
+          <div class="minimap-label">지도 (M)</div>
+        </div>
+        <div class="top-buttons">
+          <button id="btn-touch-toggle" class="icon-btn" title="모바일 터치패드 켜기/끄기">📱</button>
+          <button id="btn-save-top" class="icon-btn" title="지금 저장하기 (이어서 플레이 가능)">💾</button>
+          <button id="btn-craft-top" class="icon-btn" title="제작대 열기 (B)">🛠️</button>
+          <button id="btn-cam" class="icon-btn" title="3D 카메라 시점 변경 (V)">🎥</button>
+          <button id="btn-sound" class="icon-btn" title="소리 켜기/끄기">🔊</button>
+          <button id="btn-map" class="icon-btn" title="전체 지도 (M)">🗺️</button>
+          <button id="btn-pause" class="icon-btn" title="일시정지 (ESC)">⏸️</button>
+        </div>
+      </div>
+
+      <!-- Center Notifications -->
+      <div id="toast-container"></div>
+      <div id="rad-vignette"></div>
+
+      <!-- Mobile Touch Controls (Auto-shown on phones/tablets or toggle with 📱) -->
+      <div id="mobile-controls" class="mobile-controls hidden">
+        <div id="joy-base" class="joy-base">
+          <div id="joy-knob" class="joy-knob"></div>
+        </div>
+        <div class="touch-actions">
+          <div class="touch-row">
+            <button id="touch-jump" class="touch-btn small-touch">⬆️<span>점프</span></button>
+            <button id="touch-dash" class="touch-btn small-touch">💨<span>대시</span></button>
+          </div>
+          <button id="touch-attack" class="touch-btn attack-touch">⚔️<span>공격</span></button>
+        </div>
+      </div>
+
+      <!-- Bottom Bar: Weapons & Food & Upgrade & Hazmat -->
+      <div class="hud-bottom">
+        <div class="hotbar-group">
+          <div class="group-tag">무기 (1~7 / Tab 전환)</div>
+          <div class="slots">
+            <div class="slot weapon-slot active" data-weapon="0" title="검: 빠른 근접 베기">
+              <span class="key-badge">1</span>
+              <span class="slot-icon">🗡️</span>
+              <span class="slot-name">검</span>
+              <span class="slot-lvl" id="lvl-sword">Lv.1</span>
+            </div>
+            <div class="slot weapon-slot" data-weapon="1" title="창: 긴 사거리 관통 찌르기">
+              <span class="key-badge">2</span>
+              <span class="slot-icon">🔱</span>
+              <span class="slot-name">창</span>
+              <span class="slot-lvl" id="lvl-spear">Lv.1</span>
+            </div>
+            <div class="slot weapon-slot" data-weapon="2" title="활: 꾹 누르면 강한 관통 화살">
+              <span class="key-badge">3</span>
+              <span class="slot-icon">🏹</span>
+              <span class="slot-name">활</span>
+              <span class="slot-lvl" id="lvl-bow">Lv.1</span>
+            </div>
+            <div class="slot weapon-slot" data-weapon="3" title="샷건: 근거리 부채꼴 다발 산탄">
+              <span class="key-badge">4</span>
+              <span class="slot-icon">💥</span>
+              <span class="slot-name">샷건</span>
+              <span class="slot-lvl" id="lvl-shotgun">Lv.1</span>
+            </div>
+            <div class="slot weapon-slot" data-weapon="4" title="기관총: 꾹 누르면 고속 자동 연사">
+              <span class="key-badge">5</span>
+              <span class="slot-icon">🔫</span>
+              <span class="slot-name">기관총</span>
+              <span class="slot-lvl" id="lvl-rifle">Lv.1</span>
+            </div>
+            <div class="slot weapon-slot" data-weapon="5" title="저격총: 초장거리 강력한 관통 저격">
+              <span class="key-badge">6</span>
+              <span class="slot-icon">🎯</span>
+              <span class="slot-name">저격총</span>
+              <span class="slot-lvl" id="lvl-sniper">Lv.1</span>
+            </div>
+            <div class="slot weapon-slot" data-weapon="6" title="바주카: 거대한 화염 폭발 광역 공격">
+              <span class="key-badge">7</span>
+              <span class="slot-icon">🚀</span>
+              <span class="slot-name">바주카</span>
+              <span class="slot-lvl" id="lvl-bazooka">Lv.1</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hotbar-group">
+          <div class="group-tag">먹을 것 (Z·X·C·F)</div>
+          <div class="slots">
+            <div class="slot food-slot" data-food="bread" title="빵: 배고픔 +44, 체력 +16 (Z)">
+              <span class="key-badge">Z</span>
+              <span class="slot-icon">🥖</span>
+              <span class="slot-name">빵</span>
+              <span class="slot-count" id="cnt-bread">2</span>
+            </div>
+            <div class="slot food-slot" data-food="beef" title="소고기: 체력 +42, 배고픔 +36, 공격력↑ (X)">
+              <span class="key-badge">X</span>
+              <span class="slot-icon">🥩</span>
+              <span class="slot-name">소고기</span>
+              <span class="slot-count" id="cnt-beef">1</span>
+            </div>
+            <div class="slot food-slot" data-food="octopus" title="문어다리: 방사능 -38%, 체력 +22, 속도↑ (C)">
+              <span class="key-badge">C</span>
+              <span class="slot-icon">🐙</span>
+              <span class="slot-name">문어다리</span>
+              <span class="slot-count" id="cnt-octopus">1</span>
+            </div>
+            <div class="slot food-slot" data-food="berry" title="열매: 배고픔 +20, 체력 +12, 방사능 -12% (F)">
+              <span class="key-badge">F</span>
+              <span class="slot-icon">🫐</span>
+              <span class="slot-name">열매</span>
+              <span class="slot-count" id="cnt-berry">3</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hotbar-group scrap-group">
+          <div class="group-tag">재료 · 제작 (B / E / H)</div>
+          <div class="slots">
+            <button id="btn-craft" class="upgrade-btn craft-open-btn" title="제작대 열기: 무기 7종과 방호복 제작! (단축키 B)">
+              <span class="mat-mini">🪵<strong id="wood-count">0</strong> ⚙️<strong id="scrap-count">0</strong></span>
+              <span>🛠️ 제작 (B)</span>
+            </button>
+            <button id="btn-upgrade" class="upgrade-btn" title="부품을 모아 현재 무기를 강화! (단축키 E)">
+              <span>⚒️ 강화</span>
+              <span id="upgrade-cost-label">강화 (3)</span>
+            </button>
+            <button id="btn-hazmat" class="upgrade-btn hazmat-btn" title="방호복 제작/수리! 방사능 80% 차단 (단축키 H)">
+              <span>🦺 방호복</span>
+              <span id="hazmat-cost-label">제작 (4)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-hint">
+        WASD: 이동 · 좌클릭: 공격/나무캐기 · 우클릭 드래그/Q·R: 3D 회전 · V: 시점 · Space: 점프 · Shift: 대시 · B: 제작대 · 1~7: 무기 · Z·X·C·F: 음식 · E: 강화 · H: 방호복 · M: 지도
+      </div>
+    </div>
+
+    <!-- Title Screen -->
+    <div id="title-screen" class="overlay">
+      <div class="card title-card">
+        <div class="badge">설계도 기반 3D 서바이벌 액션 게임</div>
+        <h1>☢️ 방사능에서 살아남기 3D</h1>
+        <p class="subtitle">
+          내가 그린 설계도가 진짜 <strong>3D 섬</strong>으로 살아났어요!<br />
+          <strong>폐도시</strong>와 <strong>핵 실험실</strong>에서 퍼지는 방사능을 <strong>방호복</strong>으로 막고,<br />
+          <strong>검·창·활·총</strong>과 <strong>빵·소고기·문어다리·열매</strong>로 생존해 두 오염원을 파괴하세요!
+        </p>
+
+        <div class="preview-grid">
+          <div class="preview-box">
+            <h3>🗺️ 3D 섬 지형</h3>
+            <ul>
+              <li>🏠 <strong>안전 기지 (집)</strong>: 모닥불에서 체력 회복 &amp; 해독</li>
+              <li>🌊 <strong>3D 바다 &amp; 강</strong>: 나무 다리, 문어다리·열매 채집</li>
+              <li>🏚️ <strong>폐도시 (북쪽)</strong>: 무너진 빌딩 &amp; 방사능 오염원 #1</li>
+              <li>☢️ <strong>핵 실험실 (남동쪽)</strong>: 냉각탑 &amp; 핵 원자로 #2</li>
+            </ul>
+          </div>
+          <div class="preview-box">
+            <h3>🎮 3D 조작 &amp; 아이템</h3>
+            <ul>
+              <li>🏃 <strong>WASD</strong> 이동 · <strong>Space</strong> 점프 · <strong>Shift</strong> 대시</li>
+              <li>🎥 <strong>우클릭 드래그 / Q·R</strong> 3D 회전 · <strong>V</strong> 숄더뷰</li>
+              <li>⚔️ <strong>🛠️ 제작대 (B)</strong>: 나무(🪵)·부품(⚙️)으로 <strong>무기 7종 &amp; 방호복 전부 제작!</strong></li>
+              <li>🪓 <strong>나무 캐기</strong>: 맨손·무기로 3D 나무를 때려 🪵 나무 채집 가능</li>
+              <li>🍱 <strong>Z 빵 · X 소고기 · C 문어다리 · F 열매</strong> (채집·사냥으로 획득)</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="mode-select">
+          <span>플레이 모드:</span>
+          <button class="mode-btn active" data-mode="solo">👤 1인 플레이</button>
+          <button class="mode-btn" data-mode="coop">👥 2인 협동 (같은 PC)</button>
+          <button class="mode-btn" data-mode="online">🌐 온라인 2인 멀티</button>
+        </div>
+
+        <div id="coop-hint" class="mode-info hidden">
+          🧡 <strong>2인 협동 조작:</strong> 1P는 <strong>WASD+마우스</strong> / 2P는 <strong>방향키 + Enter(공격) + 우측Ctrl(점프) + 우측Shift(대시) + ,/.(무기) + L(음식)</strong>! 쓰러지면 가까이 가서 살려줄 수 있어요!
+        </div>
+
+        <div id="online-panel" class="online-panel hidden">
+          <div class="online-row">
+            <button id="btn-host-online" class="secondary-btn online-host-btn">🏠 방 만들기 (호스트)</button>
+            <span class="online-or">또는</span>
+            <input id="input-room-code" class="room-input" type="text" maxlength="6" placeholder="방 코드 4자리" />
+            <button id="btn-join-online" class="secondary-btn online-join-btn">🚪 방 참가</button>
+          </div>
+          <div id="online-status" class="online-status">다른 컴퓨터의 친구와 방 코드로 같은 3D 섬에서 함께 생존하세요!</div>
+        </div>
+
+        <div class="difficulty-select">
+          <span>난이도:</span>
+          <button class="diff-btn" data-diff="easy">쉬움 (추천)</button>
+          <button class="diff-btn active" data-diff="normal">보통</button>
+          <button class="diff-btn" data-diff="hard">어려움</button>
+        </div>
+
+        <div id="continue-box" class="continue-box hidden">
+          <button id="btn-continue" class="continue-btn">▶️ 이어서 플레이하기</button>
+          <div id="save-summary" class="save-summary"></div>
+        </div>
+
+        <div class="start-actions">
+          <button id="btn-start" class="primary-btn">🎮 새 3D 게임 시작</button>
+          <button id="btn-clear-save" class="secondary-btn hidden" title="저장된 진행 기록 삭제">🗑️ 저장 삭제</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Crafting Bench Modal (B) -->
+    <div id="craft-modal" class="overlay hidden">
+      <div class="card craft-card">
+        <div class="modal-header">
+          <h2>🛠️ 생존 제작대</h2>
+          <div class="craft-mats-pill">
+            <span>🪵 나무 <strong id="craft-wood">0</strong></span>
+            <span>⚙️ 부품 <strong id="craft-scrap">0</strong></span>
+          </div>
+          <button id="btn-close-craft" class="close-btn">✕ 닫기 (B)</button>
+        </div>
+        <p class="craft-sub">
+          음식을 제외한 <strong>모든 무기 7종과 방호복</strong>을 직접 제작·강화할 수 있어요! (나무를 때려 🪵 나무를 캐거나 몬스터·필드에서 ⚙️ 부품을 모으세요)
+        </p>
+        <div id="craft-list" class="craft-grid"></div>
+        <div class="craft-note">
+          🍱 먹을 것(빵·소고기·문어다리·열매)은 제작할 수 없으며, 섬에서 채집하거나 몬스터를 사냥해 얻습니다.
+        </div>
+      </div>
+    </div>
+
+    <!-- Big Blueprint Map Modal -->
+    <div id="map-modal" class="overlay hidden">
+      <div class="card map-card">
+        <div class="modal-header">
+          <h2>🗺️ 방사능 섬 전체 지도</h2>
+          <button id="btn-close-map" class="close-btn">✕ 닫기 (M)</button>
+        </div>
+        <canvas id="bigMapCanvas" width="440" height="520"></canvas>
+        <div class="map-legend">
+          <span>🔵 내 위치</span>
+          <span>🏠 안전 기지</span>
+          <span>☢️ 퍼지는 방사능</span>
+          <span>🎯 파괴 목표</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Modal -->
+    <div id="pause-modal" class="overlay hidden">
+      <div class="card small-card">
+        <h2>⏸️ 일시정지</h2>
+        <p class="pause-tip">
+          💡 <strong>3D 카메라 팁:</strong> 마우스 오른쪽 버튼을 누른 채 움직이거나 <strong>Q / R</strong> 키로 시점을 360° 회전할 수 있어요! <strong>V</strong> 키를 누르면 캐릭터 뒤 숄더뷰로 바뀝니다.
+        </p>
+        <div class="modal-actions">
+          <button id="btn-resume" class="primary-btn">계속하기</button>
+          <button id="btn-save-pause" class="secondary-btn">💾 저장하기</button>
+          <button id="btn-to-title-pause" class="secondary-btn">타이틀로</button>
+          <button id="btn-restart-pause" class="secondary-btn">처음부터</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- End Screen (Victory / Game Over) -->
+    <div id="end-modal" class="overlay hidden">
+      <div class="card small-card">
+        <div id="end-emoji" class="end-emoji">🏆</div>
+        <h2 id="end-title">섬을 구했습니다!</h2>
+        <p id="end-desc"></p>
+        <div id="end-stats" class="end-stats"></div>
+        <div class="modal-actions">
+          <button id="btn-retry" class="primary-btn">🔄 다시 플레이하기</button>
+          <button id="btn-to-title" class="secondary-btn">타이틀로</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="three.min.js"></script>
+  <script src="peerjs.min.js"></script>
+  <script src="audio.js"></script>
+  <script src="map.js"></script>
+  <script src="net.js"></script>
+  <script src="models3d.js"></script>
+  <script src="game3d.js"></script>
+</body>
+</html>
