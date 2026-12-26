@@ -1153,12 +1153,25 @@
           SoundFX.chop();
           const isWood = o.type === 'tree' || o.type === 'deadTree';
           spawnParticles3D(o.x, o.y, 2.2, isWood ? 0x92400e : 0x38bdf8, 8, 9);
+          const towardPlayer = Math.atan2(actor.y - o.y, actor.x - o.x);
           if (isWood) {
-            player.wood += bonusYield;
-            addFloatingText(o.x, o.y, 4.4, `+${bonusYield} 🪵 나무`, '#fbbf24', 15);
+            // Trees drop 2 physical 3D wood logs per hit (4 with Battle Axe/Hammer!)
+            const dropCount = 2 * bonusYield;
+            for (let k = 0; k < dropCount; k++) {
+              const spread = (k - (dropCount - 1) / 2) * 0.45 + (Math.random() - 0.5) * 0.2;
+              const px = o.x + Math.cos(towardPlayer + spread) * (34 + Math.random() * 14);
+              const py = o.y + Math.sin(towardPlayer + spread) * (34 + Math.random() * 14);
+              spawnPickup(px, py, 'wood', null);
+            }
+            addFloatingText(o.x, o.y, 4.4, `🪵 나무 ${dropCount}개 드롭!`, '#fbbf24', 15);
           } else {
-            player.scrap += bonusYield;
-            addFloatingText(o.x, o.y, 3.6, `+${bonusYield} ⚙️ 부품`, '#38bdf8', 15);
+            for (let k = 0; k < bonusYield; k++) {
+              const spread = (k - (bonusYield - 1) / 2) * 0.5;
+              const px = o.x + Math.cos(towardPlayer + spread) * 32;
+              const py = o.y + Math.sin(towardPlayer + spread) * 32;
+              spawnPickup(px, py, 'scrap', null);
+            }
+            addFloatingText(o.x, o.y, 3.6, `⚙️ 부품 ${bonusYield}개 드롭!`, '#38bdf8', 15);
           }
           updateHud();
         }
