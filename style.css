@@ -1181,7 +1181,19 @@ body {
   margin-top: 1px;
 }
 
-@media (max-width: 920px), (max-height: 540px) {
+@media (max-width: 920px), (max-height: 540px), (pointer: coarse) {
+  /* Disable heavy GPU backdrop-filter blur over WebGL canvas on phones! */
+  .status-panel,
+  .mission-panel,
+  .p2-panel,
+  .boss-hud,
+  .hotbar-group,
+  .joy-base,
+  .overlay {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
   .controls-hint {
     display: none;
   }

@@ -133,11 +133,14 @@
 
   const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.5, 440);
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({
+    antialias: !IS_MOBILE_PERF,
+    powerPreference: 'high-performance',
+  });
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.setPixelRatio(IS_MOBILE_PERF ? 1 : Math.min(window.devicePixelRatio || 1, 1.25));
+  renderer.shadowMap.enabled = !IS_MOBILE_PERF;
+  if (!IS_MOBILE_PERF) renderer.shadowMap.type = THREE.PCFShadowMap;
   container.appendChild(renderer.domElement);
 
   renderer.domElement.addEventListener('webglcontextlost', (e) => {
@@ -145,22 +148,24 @@
     showToast('⚠️ 그래픽 장치가 잠시 재시작되었습니다. 잠시만 기다려 주세요.', 'warn');
   });
 
-  const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3f6212, 0.72);
+  const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3f6212, IS_MOBILE_PERF ? 0.88 : 0.72);
   scene.add(hemiLight);
 
   const sunLight = new THREE.DirectionalLight(0xfff7ed, 1.05);
   sunLight.position.set(55, 85, 45);
-  sunLight.castShadow = true;
-  sunLight.shadow.mapSize.width = 1024;
-  sunLight.shadow.mapSize.height = 1024;
-  sunLight.shadow.camera.near = 10;
-  sunLight.shadow.camera.far = 230;
-  const dShadow = 72;
-  sunLight.shadow.camera.left = -dShadow;
-  sunLight.shadow.camera.right = dShadow;
-  sunLight.shadow.camera.top = dShadow;
-  sunLight.shadow.camera.bottom = -dShadow;
-  sunLight.shadow.bias = -0.0005;
+  sunLight.castShadow = !IS_MOBILE_PERF;
+  if (!IS_MOBILE_PERF) {
+    sunLight.shadow.mapSize.width = 1024;
+    sunLight.shadow.mapSize.height = 1024;
+    sunLight.shadow.camera.near = 10;
+    sunLight.shadow.camera.far = 230;
+    const dShadow = 72;
+    sunLight.shadow.camera.left = -dShadow;
+    sunLight.shadow.camera.right = dShadow;
+    sunLight.shadow.camera.top = dShadow;
+    sunLight.shadow.camera.bottom = -dShadow;
+    sunLight.shadow.bias = -0.0005;
+  }
   scene.add(sunLight);
   scene.add(sunLight.target);
 
@@ -178,8 +183,8 @@
   cursorRing.visible = false;
   scene.add(cursorRing);
 
-  // Ambient 3D radiation dust
-  const dustCount = 140;
+  // Ambient 3D radiation dust (lighter on phones)
+  const dustCount = IS_MOBILE_PERF ? 45 : 140;
   const dustGeo = new THREE.BufferGeometry();
   const dustPos = new Float32Array(dustCount * 3);
   for (let i = 0; i < dustCount; i++) {
@@ -314,8 +319,10 @@
   }
 
   function spawnParticles3D(wx, wy, heightY, hexColor, count = 10, speed = 11) {
-    // Cap total active particles to keep 60fps smooth!
-    const allowed = Math.max(0, Math.min(count, 90 - particles3D.length));
+    // Cap total active particles to keep 60fps smooth on phones & PC!
+    const maxP = IS_MOBILE_PERF ? 36 : 90;
+    const reqCount = IS_MOBILE_PERF ? Math.ceil(count * 0.5) : count;
+    const allowed = Math.max(0, Math.min(reqCount, maxP - particles3D.length));
     if (allowed <= 0) return;
     const mat = getBasicMat(hexColor);
     const bx = mapTo3DX(wx);
@@ -556,8 +563,9 @@
       addTitanBoss(1300, 1270, maxBossHp, Math.round(22 * d.enemyDmg), hp);
     }
 
-    // Spawn 3D Berry Bushes
-    for (let i = 0; i < 24; i++) {
+    // Spawn 3D Berry Bushes (lighter count on phones)
+    const bushTarget = IS_MOBILE_PERF ? 14 : 24;
+    for (let i = 0; i < bushTarget; i++) {
       const pos = findSpawnPos((x, y, z) => z === '평원 지대' || z === '해안가 / 강가');
       if (pos) {
         const b3d = Models3D.createBerryBush3D();
@@ -615,13 +623,14 @@
       if (saveData.p2 && player2) applyActorSave(player2, saveData.p2);
     }
 
-    // Spawn 3D Enemies
-    for (let i = 0; i < 5; i++) spawnEnemyType('octopus');
-    for (let i = 0; i < 5; i++) spawnEnemyType('boar');
-    for (let i = 0; i < 6; i++) spawnEnemyType('slime');
-    for (let i = 0; i < 5; i++) spawnEnemyType('zombie');
-    for (let i = 0; i < 3; i++) spawnEnemyType('spitter');
-    for (let i = 0; i < 4; i++) spawnEnemyType('guard');
+    // Spawn 3D Enemies (lighter initial count on phones for smooth 60fps)
+    const eMult = IS_MOBILE_PERF ? 0.6 : 1;
+    for (let i = 0; i < Math.round(5 * eMult); i++) spawnEnemyType('octopus');
+    for (let i = 0; i < Math.round(5 * eMult); i++) spawnEnemyType('boar');
+    for (let i = 0; i < Math.round(6 * eMult); i++) spawnEnemyType('slime');
+    for (let i = 0; i < Math.round(5 * eMult); i++) spawnEnemyType('zombie');
+    for (let i = 0; i < Math.round(3 * eMult); i++) spawnEnemyType('spitter');
+    for (let i = 0; i < Math.round(4 * eMult); i++) spawnEnemyType('guard');
 
     syncWeaponMeshVisibility(player);
     syncPlayerMesh(player);
@@ -793,6 +802,7 @@
 
   function collidesObstacle(x, y, r) {
     for (const o of mapProps.obstacles) {
+      if (o.skippedOnMobile) continue;
       if (o.w && o.h) {
         const halfW = o.w / 2;
         const halfH = o.h / 2;
@@ -1039,6 +1049,7 @@
 
   function tryHarvestProps(actor, range) {
     for (const o of mapProps.obstacles) {
+      if (o.skippedOnMobile) continue;
       if (o.type !== 'tree' && o.type !== 'deadTree' && o.type !== 'barrel') continue;
       if (o.harvestLeft <= 0) continue;
       const dist = Math.hypot(o.x - actor.x, o.y - actor.y);
@@ -1660,7 +1671,7 @@
     const flick = 1 + Math.sin(gameTime * 16) * 0.14;
     world3D.flameOuter.scale.set(flick, 0.9 + Math.cos(gameTime * 13) * 0.16, flick);
     world3D.flameInner.scale.set(flick, 1 + Math.sin(gameTime * 19) * 0.15, flick);
-    world3D.fireLight.intensity = 2.0 + Math.sin(gameTime * 15) * 0.45;
+    if (world3D.fireLight) world3D.fireLight.intensity = 2.0 + Math.sin(gameTime * 15) * 0.45;
 
     const cityAlive = player ? getCoreAlive('cityCore') : true;
     const labAlive = player ? getCoreAlive('labCore') : true;
@@ -2416,7 +2427,8 @@
 
     // Periodic enemy respawn
     spawnTimer += dt;
-    if (spawnTimer >= 7.5 && enemies.length < 28) {
+    const maxEnemies = IS_MOBILE_PERF ? 15 : 28;
+    if (spawnTimer >= 7.5 && enemies.length < maxEnemies) {
       spawnTimer = 0;
       const pool = ['octopus', 'boar', 'slime'];
       if (cityAlive) pool.push('zombie', 'spitter');
@@ -3705,7 +3717,11 @@
 
   document.getElementById('btn-to-title').addEventListener('click', returnToTitle);
 
-  // Auto-save when closing browser tab!
+  // Auto-save when closing browser tab & reset frame timer when switching apps on phone!
+  document.addEventListener('visibilitychange', () => {
+    lastTime = performance.now();
+    if (document.hidden) saveGame(false);
+  });
   window.addEventListener('beforeunload', () => {
     saveGame(false);
   });

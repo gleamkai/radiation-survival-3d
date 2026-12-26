@@ -14,39 +14,77 @@ function threeToMapY(tz) {
   return tz / SCALE_3D + WORLD_H * 0.5;
 }
 
+const IS_MOBILE_PERF = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || window.innerWidth <= 920;
+
 const Models3D = (() => {
+  // Use lightweight Lambert material on phones (5x faster fragment shaders!) and Standard on desktop
+  function makeMat(opts) {
+    if (IS_MOBILE_PERF) {
+      const lambertOpts = { color: opts.color };
+      if (opts.emissive !== undefined) lambertOpts.emissive = opts.emissive;
+      if (opts.emissiveIntensity !== undefined) lambertOpts.emissiveIntensity = opts.emissiveIntensity;
+      if (opts.transparent !== undefined) lambertOpts.transparent = opts.transparent;
+      if (opts.opacity !== undefined) lambertOpts.opacity = opts.opacity;
+      return new THREE.MeshLambertMaterial(lambertOpts);
+    }
+    return new THREE.MeshStandardMaterial(opts);
+  }
+
+  // Geometry cache so identical boxes/cylinders/spheres share ONE GPU buffer instead of 900+!
+  const geoCache = new Map();
+  function getBoxGeo(w, h, d) {
+    const k = `b_${w.toFixed(2)}_${h.toFixed(2)}_${d.toFixed(2)}`;
+    let g = geoCache.get(k);
+    if (!g) { g = new THREE.BoxGeometry(w, h, d); geoCache.set(k, g); }
+    return g;
+  }
+  function getCylGeo(rt, rb, h, seg) {
+    const s = IS_MOBILE_PERF ? Math.max(5, Math.min(seg, 8)) : seg;
+    const k = `c_${rt.toFixed(2)}_${rb.toFixed(2)}_${h.toFixed(2)}_${s}`;
+    let g = geoCache.get(k);
+    if (!g) { g = new THREE.CylinderGeometry(rt, rb, h, s); geoCache.set(k, g); }
+    return g;
+  }
+  function getSphereGeo(r, seg) {
+    const s = IS_MOBILE_PERF ? Math.max(6, Math.min(seg, 8)) : seg;
+    const k = `s_${r.toFixed(2)}_${s}`;
+    let g = geoCache.get(k);
+    if (!g) { g = new THREE.SphereGeometry(r, s, s); geoCache.set(k, g); }
+    return g;
+  }
+
   // Shared reusable materials for smooth 60fps performance
   const mats = {
-    grass: new THREE.MeshStandardMaterial({ color: 0x4d8b46, roughness: 0.92 }),
-    sand: new THREE.MeshStandardMaterial({ color: 0xdfbe84, roughness: 0.95 }),
-    concrete: new THREE.MeshStandardMaterial({ color: 0x52525b, roughness: 0.88 }),
-    labFloor: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.75, metalness: 0.15 }),
-    radGround: new THREE.MeshStandardMaterial({ color: 0x5c6e3b, roughness: 0.95 }),
-    asphalt: new THREE.MeshStandardMaterial({ color: 0x2e2e34, roughness: 0.92 }),
-    yellowStripe: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.7 }),
-    wood: new THREE.MeshStandardMaterial({ color: 0x8b4513, roughness: 0.9 }),
-    darkWood: new THREE.MeshStandardMaterial({ color: 0x5c2c0c, roughness: 0.92 }),
-    roof: new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.85 }),
-    windowGlow: new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.8 }),
-    steel: new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.55, roughness: 0.35 }),
-    darkSteel: new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.45, roughness: 0.5 }),
-    gold: new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.6, roughness: 0.3 }),
-    radGlow: new THREE.MeshStandardMaterial({
+    grass: makeMat({ color: 0x4d8b46, roughness: 0.92 }),
+    sand: makeMat({ color: 0xdfbe84, roughness: 0.95 }),
+    concrete: makeMat({ color: 0x52525b, roughness: 0.88 }),
+    labFloor: makeMat({ color: 0x475569, roughness: 0.75, metalness: 0.15 }),
+    radGround: makeMat({ color: 0x5c6e3b, roughness: 0.95 }),
+    asphalt: makeMat({ color: 0x2e2e34, roughness: 0.92 }),
+    yellowStripe: makeMat({ color: 0xfacc15, roughness: 0.7 }),
+    wood: makeMat({ color: 0x8b4513, roughness: 0.9 }),
+    darkWood: makeMat({ color: 0x5c2c0c, roughness: 0.92 }),
+    roof: makeMat({ color: 0xb45309, roughness: 0.85 }),
+    windowGlow: makeMat({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.8 }),
+    steel: makeMat({ color: 0x94a3b8, metalness: 0.55, roughness: 0.35 }),
+    darkSteel: makeMat({ color: 0x334155, metalness: 0.45, roughness: 0.5 }),
+    gold: makeMat({ color: 0xfacc15, metalness: 0.6, roughness: 0.3 }),
+    radGlow: makeMat({
       color: 0xa3e635,
       emissive: 0x84cc16,
       emissiveIntensity: 1.1,
       roughness: 0.3,
     }),
-    rust: new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.85, metalness: 0.25 }),
-    leafDark: new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.9 }),
-    leafLight: new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.85 }),
-    rock: new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.95 }),
-    berry: new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x7e22ce, emissiveIntensity: 0.25 }),
-    bread: new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.85 }),
-    beef: new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.7 }),
-    octopus: new THREE.MeshStandardMaterial({ color: 0xa855f7, roughness: 0.55 }),
-    sucker: new THREE.MeshStandardMaterial({ color: 0xf5d0fe, roughness: 0.6 }),
-    scrap: new THREE.MeshStandardMaterial({
+    rust: makeMat({ color: 0x7c2d12, roughness: 0.85, metalness: 0.25 }),
+    leafDark: makeMat({ color: 0x166534, roughness: 0.9 }),
+    leafLight: makeMat({ color: 0x22c55e, roughness: 0.85 }),
+    rock: makeMat({ color: 0x64748b, roughness: 0.95 }),
+    berry: makeMat({ color: 0xa855f7, emissive: 0x7e22ce, emissiveIntensity: 0.25 }),
+    bread: makeMat({ color: 0xd97706, roughness: 0.85 }),
+    beef: makeMat({ color: 0xb91c1c, roughness: 0.7 }),
+    octopus: makeMat({ color: 0xa855f7, roughness: 0.55 }),
+    sucker: makeMat({ color: 0xf5d0fe, roughness: 0.6 }),
+    scrap: makeMat({
       color: 0x38bdf8,
       emissive: 0x0284c7,
       emissiveIntensity: 0.5,
@@ -56,23 +94,23 @@ const Models3D = (() => {
   };
 
   function makeBox(w, h, d, mat, cast = true, recv = true) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-    m.castShadow = cast;
-    m.receiveShadow = recv;
+    const m = new THREE.Mesh(getBoxGeo(w, h, d), mat);
+    m.castShadow = !IS_MOBILE_PERF && cast;
+    m.receiveShadow = !IS_MOBILE_PERF && recv;
     return m;
   }
 
   function makeCyl(rt, rb, h, seg, mat, cast = true, recv = true) {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
-    m.castShadow = cast;
-    m.receiveShadow = recv;
+    const m = new THREE.Mesh(getCylGeo(rt, rb, h, seg), mat);
+    m.castShadow = !IS_MOBILE_PERF && cast;
+    m.receiveShadow = !IS_MOBILE_PERF && recv;
     return m;
   }
 
   function makeSphere(r, seg, mat, cast = true) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(r, seg, seg), mat);
-    m.castShadow = cast;
-    m.receiveShadow = true;
+    const m = new THREE.Mesh(getSphereGeo(r, seg), mat);
+    m.castShadow = !IS_MOBILE_PERF && cast;
+    m.receiveShadow = !IS_MOBILE_PERF;
     return m;
   }
 
@@ -115,13 +153,12 @@ const Models3D = (() => {
     scene.add(worldGroup);
 
     // 1. Lightweight 3D Sea (바다) - low poly for silky 60fps on laptops & phones!
-    const seaGeo = new THREE.PlaneGeometry(520, 520, 16, 16);
+    const seaGeo = new THREE.PlaneGeometry(520, 520, IS_MOBILE_PERF ? 4 : 14, IS_MOBILE_PERF ? 4 : 14);
     seaGeo.rotateX(-Math.PI / 2);
-    const seaMat = new THREE.MeshStandardMaterial({
+    const seaMat = makeMat({
       color: 0x0284c7,
       roughness: 0.25,
       metalness: 0.2,
-      flatShading: true,
     });
     const seaMesh = new THREE.Mesh(seaGeo, seaMat);
     seaMesh.position.y = -1.2;
@@ -327,9 +364,13 @@ const Models3D = (() => {
       new THREE.MeshBasicMaterial({ color: 0xfef08a })
     );
     flameInner.position.y = 0.9;
-    const fireLight = new THREE.PointLight(0xff9933, 2.2, 28);
-    fireLight.position.y = 2.4;
-    campfireGroup.add(log1, log2, flameOuter, flameInner, fireLight);
+    const fireLight = IS_MOBILE_PERF ? null : new THREE.PointLight(0xff9933, 2.2, 28);
+    if (fireLight) {
+      fireLight.position.y = 2.4;
+      campfireGroup.add(log1, log2, flameOuter, flameInner, fireLight);
+    } else {
+      campfireGroup.add(log1, log2, flameOuter, flameInner);
+    }
     campfireGroup.position.set(mapTo3DX(425), 0, mapTo3DZ(2085));
     worldGroup.add(campfireGroup);
 
@@ -347,18 +388,29 @@ const Models3D = (() => {
       worldGroup.add(sp);
     }
 
-    // 8. 3D Obstacles (Cabin, Ruined Skyscrapers, Cars, Lab Bunkers, Trees, Dead Trees, Rocks, Barrels)
+    // 8. 3D Obstacles (skip half of purely decorative trees/rocks on mobile to slash draw calls!)
+    let mobilePropCounter = 0;
     for (const o of mapProps.obstacles) {
+      if (IS_MOBILE_PERF && (o.type === 'tree' || o.type === 'deadTree' || o.type === 'rock')) {
+        mobilePropCounter++;
+        if (mobilePropCounter % 2 === 0) {
+          o.skippedOnMobile = true;
+          continue;
+        }
+      }
       const obj = buildObstacle3D(o);
       obj.position.set(mapTo3DX(o.x), 0, mapTo3DZ(o.y));
       worldGroup.add(obj);
       o.mesh = obj;
     }
 
-    // 9. Toxic puddles on the ground
+    // 9. Toxic puddles on the ground (fewer on mobile)
+    let puddleIdx = 0;
     for (const d of mapProps.decor) {
       if (d.type === 'puddle') {
-        const p = makeCyl(d.r * SCALE_3D, d.r * SCALE_3D, 0.08, 12, mats.radGlow, false, false);
+        puddleIdx++;
+        if (IS_MOBILE_PERF && puddleIdx % 3 !== 0) continue;
+        const p = makeCyl(d.r * SCALE_3D, d.r * SCALE_3D, 0.08, 8, mats.radGlow, false, false);
         p.position.set(mapTo3DX(d.x), 0.09, mapTo3DZ(d.y));
         worldGroup.add(p);
       }
@@ -432,13 +484,15 @@ const Models3D = (() => {
       rubble.position.set(-w * 0.16, h + 1.0, -d * 0.12);
       g.add(rubble);
 
-      // Dark windows along front & back
-      const winMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.4 });
-      for (let fy = 2.0; fy < h - 1.2; fy += 2.2) {
-        for (let fx = -w * 0.3; fx <= w * 0.31; fx += w * 0.3) {
-          const wf = makeBox(1.2, 1.2, d + 0.14, winMat, false, false);
-          wf.position.set(fx, fy, 0);
-          g.add(wf);
+      // Dark windows along front & back (skip extra tiny window meshes on mobile)
+      if (!IS_MOBILE_PERF) {
+        const winMat = makeMat({ color: 0x18181b, roughness: 0.4 });
+        for (let fy = 2.0; fy < h - 1.2; fy += 2.2) {
+          for (let fx = -w * 0.3; fx <= w * 0.31; fx += w * 0.3) {
+            const wf = makeBox(1.2, 1.2, d + 0.14, winMat, false, false);
+            wf.position.set(fx, fy, 0);
+            g.add(wf);
+          }
         }
       }
     } else if (o.type === 'car') {
@@ -471,15 +525,19 @@ const Models3D = (() => {
       glow.position.y = 2.4;
       g.add(wall, stripe, glow);
     } else if (o.type === 'tree') {
-      // Lush 3D Pine / Forest Tree (lightweight shadow)
+      // Lush 3D Pine / Forest Tree (lightweight shared geometry!)
       const trunk = makeCyl(0.45, 0.65, 2.8, 6, mats.darkWood, false, true);
       trunk.position.y = 1.4;
-      const c1 = new THREE.Mesh(new THREE.ConeGeometry(2.5, 3.8, 7), mats.leafDark);
+      const c1 = new THREE.Mesh(getCylGeo(0.05, 2.5, 3.8, 6), mats.leafDark);
       c1.position.y = 3.6;
-      c1.castShadow = true;
-      const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.9, 3.2, 7), mats.leafLight);
-      c2.position.y = 5.4;
-      g.add(trunk, c1, c2);
+      c1.castShadow = !IS_MOBILE_PERF;
+      if (IS_MOBILE_PERF) {
+        g.add(trunk, c1);
+      } else {
+        const c2 = new THREE.Mesh(getCylGeo(0.05, 1.9, 3.2, 6), mats.leafLight);
+        c2.position.y = 5.4;
+        g.add(trunk, c1, c2);
+      }
     } else if (o.type === 'deadTree') {
       // Twisted Dead Radiation Tree
       const trunk = makeCyl(0.32, 0.55, 4.2, 6, mats.darkWood, false, true);
@@ -509,21 +567,20 @@ const Models3D = (() => {
     return g;
   }
 
-  // 3D Berry Bush
+  // 3D Berry Bush (uses shared cached spheres!)
   function createBerryBush3D() {
     const g = new THREE.Group();
-    const bush = makeSphere(1.5, 10, mats.leafDark);
+    const bush = makeSphere(1.5, 8, mats.leafDark, false);
     bush.scale.set(1.15, 0.85, 1.15);
     bush.position.y = 1.0;
     g.add(bush);
 
     const berriesGroup = new THREE.Group();
-    const spots = [
-      [0.8, 1.5, 0.7], [-0.9, 1.3, 0.6], [0.2, 1.9, -0.5],
-      [-0.5, 1.6, -0.9], [1.1, 1.1, -0.4], [0.0, 1.2, 1.25],
-    ];
+    const spots = IS_MOBILE_PERF
+      ? [[0.8, 1.5, 0.7], [-0.8, 1.4, -0.5], [0.0, 1.75, 0.2]]
+      : [[0.8, 1.5, 0.7], [-0.9, 1.3, 0.6], [0.2, 1.9, -0.5], [-0.5, 1.6, -0.9], [1.1, 1.1, -0.4], [0.0, 1.2, 1.25]];
     for (const [bx, by, bz] of spots) {
-      const b = makeSphere(0.28, 7, mats.berry, false);
+      const b = makeSphere(0.3, 6, mats.berry, false);
       b.position.set(bx, by, bz);
       berriesGroup.add(b);
     }
@@ -941,11 +998,14 @@ const Models3D = (() => {
       const halo = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.28, 10, 24), spikeMat);
       halo.position.set(0, 6.4, -1.75);
 
-      // Boss Aura Light
-      const light = new THREE.PointLight(0xa3e635, 3.2, 46);
-      light.position.set(0, 6.5, 1.5);
-
-      g.add(legL, legR, torso, chestCore, shL, shR, spL, spR, armLPivot, armRPivot, head, eyeL, eyeR, hornL, hornR, halo, light);
+      // Boss Aura Light (skip extra dynamic PointLight on mobile GPUs!)
+      const light = IS_MOBILE_PERF ? null : new THREE.PointLight(0xa3e635, 3.2, 46);
+      if (light) {
+        light.position.set(0, 6.5, 1.5);
+        g.add(legL, legR, torso, chestCore, shL, shR, spL, spR, armLPivot, armRPivot, head, eyeL, eyeR, hornL, hornR, halo, light);
+      } else {
+        g.add(legL, legR, torso, chestCore, shL, shR, spL, spR, armLPivot, armRPivot, head, eyeL, eyeR, hornL, hornR, halo);
+      }
       g.userData.legL = legL;
       g.userData.legR = legR;
       g.userData.armL = armLPivot;
@@ -958,23 +1018,26 @@ const Models3D = (() => {
 
     if (type === 'cityCore' || type === 'labCore') {
       const isLab = type === 'labCore';
-      const base = makeCyl(3.8, 4.4, 2.0, 14, mats.darkSteel);
+      const base = makeCyl(3.8, 4.4, 2.0, 10, mats.darkSteel);
       base.position.y = 1.0;
-      const corePillar = makeCyl(2.2, 2.6, isLab ? 7.5 : 6.2, 12, mats.radGlow);
+      const corePillar = makeCyl(2.2, 2.6, isLab ? 7.5 : 6.2, 10, mats.radGlow);
       corePillar.position.y = isLab ? 5.2 : 4.5;
-      const orb = makeSphere(2.1, 14, mats.radGlow, false);
+      const orb = makeSphere(2.1, 10, mats.radGlow, false);
       orb.position.y = isLab ? 9.8 : 8.2;
 
-      const ring1 = new THREE.Mesh(new THREE.TorusGeometry(3.8, 0.32, 10, 24), isLab ? mats.yellowStripe : mats.radGlow);
+      const ring1 = new THREE.Mesh(new THREE.TorusGeometry(3.8, 0.32, 8, 18), isLab ? mats.yellowStripe : mats.radGlow);
       ring1.position.y = isLab ? 6.5 : 5.5;
-      const ring2 = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.25, 10, 24), mats.radGlow);
+      const ring2 = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.25, 8, 18), mats.radGlow);
       ring2.position.y = isLab ? 6.5 : 5.5;
       ring2.rotation.x = Math.PI / 3;
 
-      const light = new THREE.PointLight(0xa3e635, 3.0, 42);
-      light.position.y = 8;
-
-      g.add(base, corePillar, orb, ring1, ring2, light);
+      const light = IS_MOBILE_PERF ? null : new THREE.PointLight(0xa3e635, 3.0, 42);
+      if (light) {
+        light.position.y = 8;
+        g.add(base, corePillar, orb, ring1, ring2, light);
+      } else {
+        g.add(base, corePillar, orb, ring1, ring2);
+      }
       g.userData.ring1 = ring1;
       g.userData.ring2 = ring2;
       g.userData.orb = orb;
