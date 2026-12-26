@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <title>방사능에서 살아남기 3D</title>
-  <link rel="stylesheet" href="style.css?v=fix3" />
+  <link rel="stylesheet" href="style.css?v=boss4" />
 </head>
 <body>
   <div id="game-wrapper">
@@ -50,7 +50,7 @@
           <div class="panel-title">🎯 3D 생존 목표</div>
           <div id="mission-city" class="mission-item">⬜ 폐도시 방사능 오염원 파괴</div>
           <div id="mission-lab" class="mission-item">⬜ 핵 실험실 원자로 파괴</div>
-          <div id="mission-boss" class="mission-item">⬜ 👑 최종 보스 「방사능 거신」 처치</div>
+          <div id="mission-boss" class="mission-item">⬜ 👑 보스 4종 처치 (0/4)</div>
           <div class="zone-indicator">현재 위치: <strong id="current-zone">안전 기지 (집)</strong></div>
           <div id="rad-spread-info" class="spread-info">☢️ 방사능 확산도: 0%</div>
         </div>
@@ -62,7 +62,7 @@
       <div class="hud-top-center">
         <div id="boss-hud" class="boss-hud hidden">
           <div class="boss-hud-header">
-            <span class="boss-title">👑 최종 보스 · 방사능 거신</span>
+            <span id="boss-title-text" class="boss-title">👑 보스</span>
             <span id="boss-phase-badge" class="boss-phase">1페이즈</span>
           </div>
           <div class="boss-bar-bg">
@@ -247,8 +247,8 @@
               <li>🏠 <strong>안전 기지 (집)</strong>: 모닥불에서 체력 회복 &amp; 해독</li>
               <li>🌊 <strong>3D 바다 &amp; 강</strong>: 나무 다리, 문어다리·열매 채집</li>
               <li>🏚️ <strong>폐도시 (북쪽)</strong>: 무너진 빌딩 &amp; 방사능 오염원 #1</li>
-              <li>☢️ <strong>핵 실험실 (남동쪽)</strong>: 냉각탑 &amp; 핵 원자로 #2</li>
-              <li>👑 <strong>최종 보스 「방사능 거신」</strong>: 중앙 방사능 지역에 출현!</li>
+              <li>☢️ <strong>핵 실험실 (남동쪽)</strong>: 냉각탑 3기 &amp; 핵 원자로 #2</li>
+              <li>👑 <strong>거대 3D 보스 4종</strong>: 🦑크라켄 · 🧟폐도시 군주 · 👑거신 · 🤖핵 메카!</li>
             </ul>
           </div>
           <div class="preview-box">
@@ -376,10 +376,10 @@
 
   <script src="three.min.js"></script>
   <script src="peerjs.min.js"></script>
-  <script src="audio.js?v=fix3"></script>
-  <script src="map.js?v=fix3"></script>
-  <script src="net.js?v=fix3"></script>
-  <script src="models3d.js?v=fix3"></script>
-  <script src="game3d.js?v=fix3"></script>
+  <script src="audio.js?v=boss4"></script>
+  <script src="map.js?v=boss4"></script>
+  <script src="net.js?v=boss4"></script>
+  <script src="models3d.js?v=boss4"></script>
+  <script src="game3d.js?v=boss4"></script>
 </body>
 </html>

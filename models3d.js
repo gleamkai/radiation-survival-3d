@@ -152,8 +152,8 @@ const Models3D = (() => {
     const worldGroup = new THREE.Group();
     scene.add(worldGroup);
 
-    // 1. Lightweight 3D Sea (바다) - low poly for silky 60fps on laptops & phones!
-    const seaGeo = new THREE.PlaneGeometry(520, 520, IS_MOBILE_PERF ? 4 : 14, IS_MOBILE_PERF ? 4 : 14);
+    // 1. Lightweight 3D Sea (바다) scaled for the expanded 3200x3840 island!
+    const seaGeo = new THREE.PlaneGeometry(860, 860, IS_MOBILE_PERF ? 4 : 14, IS_MOBILE_PERF ? 4 : 14);
     seaGeo.rotateX(-Math.PI / 2);
     const seaMat = makeMat({
       color: 0x0284c7,
@@ -218,17 +218,17 @@ const Models3D = (() => {
     cityPad.receiveShadow = true;
     worldGroup.add(cityPad);
 
-    const roadH = makeBox(52, 0.22, 4.6, mats.asphalt, false, true);
-    roadH.position.set(mapTo3DX(1090), 0.04, mapTo3DZ(407));
+    const roadH = makeBox(82, 0.22, 6.4, mats.asphalt, false, true);
+    roadH.position.set(mapTo3DX(1744), 0.04, mapTo3DZ(652));
     worldGroup.add(roadH);
-    const roadV = makeBox(4.6, 0.22, 36, mats.asphalt, false, true);
-    roadV.position.set(mapTo3DX(1077), 0.04, mapTo3DZ(420));
+    const roadV = makeBox(6.4, 0.22, 58, mats.asphalt, false, true);
+    roadV.position.set(mapTo3DX(1724), 0.04, mapTo3DZ(672));
     worldGroup.add(roadV);
 
     // Road dashed yellow lines
-    for (let i = -20; i <= 20; i += 4) {
-      const dash = makeBox(1.8, 0.24, 0.35, mats.yellowStripe, false, true);
-      dash.position.set(mapTo3DX(1090) + i, 0.05, mapTo3DZ(407));
+    for (let i = -34; i <= 34; i += 6) {
+      const dash = makeBox(2.4, 0.24, 0.4, mats.yellowStripe, false, true);
+      dash.position.set(mapTo3DX(1744) + i, 0.05, mapTo3DZ(652));
       worldGroup.add(dash);
     }
 
@@ -236,13 +236,14 @@ const Models3D = (() => {
     const labPad = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.2, 36), mats.labFloor);
     labPad.scale.set(ZONES.nuclearLab.rx * SCALE_3D, 1, ZONES.nuclearLab.ry * SCALE_3D);
     labPad.position.set(mapTo3DX(ZONES.nuclearLab.x), 0.03, mapTo3DZ(ZONES.nuclearLab.y));
-    labPad.receiveShadow = true;
+    labPad.receiveShadow = !IS_MOBILE_PERF;
     worldGroup.add(labPad);
 
-    // Decorative Nuclear Cooling Towers on the eastern edge of Nuclear Lab
+    // 3 Giant Nuclear Cooling Towers on the eastern edge of Nuclear Lab
     const towerPositions = [
-      { x: 1625, y: 1580 },
-      { x: 1630, y: 1920 },
+      { x: 2610, y: 2480 },
+      { x: 2635, y: 2900 },
+      { x: 2595, y: 3320 },
     ];
     for (const tp of towerPositions) {
       const tower = new THREE.Group();
@@ -371,16 +372,17 @@ const Models3D = (() => {
     } else {
       campfireGroup.add(log1, log2, flameOuter, flameInner);
     }
-    campfireGroup.position.set(mapTo3DX(425), 0, mapTo3DZ(2085));
+    campfireGroup.position.set(mapTo3DX(685), 0, mapTo3DZ(3330));
     worldGroup.add(campfireGroup);
 
-    // 7. Zone 3D Floating Signs so players feel immersed in their own blueprint!
+    // 7. Zone 3D Floating Signs scaled to the expanded 3200x3840 island!
     const signs = [
-      { text: '🏠 안전 기지 (집)', x: 395, y: 2055, h: 10.5, color: '#fef08a' },
-      { text: '🏚️ 폐도시 (방사능 퍼짐)', x: 1085, y: 310, h: 16.5, color: '#bef264' },
-      { text: '☢️ 방사능 지역', x: 1315, y: 1295, h: 12, color: '#a3e635' },
-      { text: '☢️ 핵 실험실 (방사능 퍼짐)', x: 1455, y: 1680, h: 17.5, color: '#bef264' },
-      { text: '🌊 강', x: 615, y: 1580, h: 7.5, color: '#7dd3fc' },
+      { text: '🏠 안전 기지 (집)', x: 632, y: 3288, h: 11.5, color: '#fef08a' },
+      { text: '🦑 해안 보스 구역', x: 960, y: 1740, h: 13.0, color: '#e879f9' },
+      { text: '🏚️ 폐도시 (방사능 퍼짐)', x: 1736, y: 500, h: 18.0, color: '#bef264' },
+      { text: '☢️ 방사능 지역', x: 2104, y: 2072, h: 14.0, color: '#a3e635' },
+      { text: '☢️ 핵 실험실 (방사능 퍼짐)', x: 2320, y: 2640, h: 18.5, color: '#bef264' },
+      { text: '🌊 강', x: 990, y: 2540, h: 8.5, color: '#7dd3fc' },
     ];
     for (const s of signs) {
       const sp = createZoneSign(s.text, 'rgba(15,23,42,0.75)', s.color);
@@ -947,6 +949,121 @@ const Models3D = (() => {
   // 3D Monsters & Boss Cores & Giant Radioactive Titan Boss!
   function createEnemy3D(type) {
     const g = new THREE.Group();
+
+    if (type === 'bossKraken') {
+      // Boss 1: Giant Radioactive Kraken (거대 방사능 크라켄)
+      const krakMat = makeMat({ color: 0x9333ea, roughness: 0.45 });
+      const krakDark = makeMat({ color: 0x581c87, roughness: 0.55 });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      const head = makeSphere(3.4, 10, krakMat);
+      head.scale.set(1.0, 1.35, 1.0);
+      head.position.y = 4.6;
+      const crest = makeSphere(1.3, 8, mats.radGlow, false);
+      crest.position.set(0, 8.2, -0.4);
+      const e1 = makeSphere(0.55, 6, eyeMat, false); e1.position.set(-1.3, 4.9, 2.8);
+      const e2 = makeSphere(0.55, 6, eyeMat, false); e2.position.set(1.3, 4.9, 2.8);
+      const e3 = makeSphere(0.42, 6, eyeMat, false); e3.position.set(0, 6.2, 2.95);
+      g.add(head, crest, e1, e2, e3);
+      const tentacles = [];
+      for (let i = 0; i < 8; i++) {
+        const a = (Math.PI * 2 * i) / 8;
+        const t = makeCyl(0.65, 0.25, 4.6, 7, i % 2 === 0 ? krakMat : krakDark);
+        t.position.set(Math.cos(a) * 3.1, 1.8, Math.sin(a) * 3.1);
+        t.rotation.z = -Math.cos(a) * 0.65;
+        t.rotation.x = Math.sin(a) * 0.65;
+        g.add(t);
+        tentacles.push(t);
+      }
+      g.userData.tentacles = tentacles;
+      g.userData.chestCore = crest;
+      return g;
+    }
+
+    if (type === 'bossOverlord') {
+      // Boss 2: Ruined City Overlord (폐도시 군주 · 데스 로드 - Crown + Giant Radioactive Greatsword!)
+      const cloakMat = makeMat({ color: 0x18181b, roughness: 0.85 });
+      const skinMat = makeMat({ color: 0x4d7c0f, roughness: 0.75 });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
+      const legL = makeBox(1.2, 2.8, 1.2, cloakMat); legL.position.set(-1.0, 1.4, 0);
+      const legR = makeBox(1.2, 2.8, 1.2, cloakMat); legR.position.set(1.0, 1.4, 0);
+      const torso = makeBox(3.4, 4.0, 2.0, cloakMat); torso.position.y = 4.8;
+      const cape = makeBox(3.8, 5.2, 0.35, mats.rust, false, false); cape.position.set(0, 4.2, -1.2);
+      const head = makeBox(2.0, 2.0, 2.0, skinMat); head.position.y = 7.9;
+      const eL = makeBox(0.45, 0.25, 0.2, eyeMat, false, false); eL.position.set(-0.48, 8.1, 1.0);
+      const eR = makeBox(0.45, 0.25, 0.2, eyeMat, false, false); eR.position.set(0.48, 8.1, 1.0);
+      // Golden Crown
+      const crown = makeCyl(1.15, 1.0, 0.85, 6, mats.gold, false, false); crown.position.y = 9.35;
+      // Articulated Arms + Giant Greatsword!
+      const armLPivot = new THREE.Group();
+      armLPivot.position.set(-2.3, 6.2, 0);
+      const armL = makeBox(1.0, 3.2, 1.0, skinMat); armL.position.set(0, -1.4, 0.4); armL.rotation.x = -0.5;
+      armLPivot.add(armL);
+
+      const armRPivot = new THREE.Group();
+      armRPivot.position.set(2.3, 6.2, 0);
+      const armR = makeBox(1.0, 3.2, 1.0, skinMat); armR.position.set(0, -1.4, 0.4); armR.rotation.x = -0.5;
+      const swGuard = makeBox(2.4, 0.45, 0.5, mats.gold, false, false); swGuard.position.set(0, -2.5, 1.4);
+      const swBlade = makeBox(0.65, 0.28, 7.6, mats.radGlow, false, false); swBlade.position.set(0, -2.5, 5.3);
+      armRPivot.add(armR, swGuard, swBlade);
+
+      g.add(legL, legR, torso, cape, head, eL, eR, crown, armLPivot, armRPivot);
+      g.userData.legL = legL;
+      g.userData.legR = legR;
+      g.userData.armL = armLPivot;
+      g.userData.armR = armRPivot;
+      return g;
+    }
+
+    if (type === 'bossMecha') {
+      // Boss 4: Omega Nuclear Mecha (최종 병기: 오메가 핵 메카 - Twin Arm Cannons + Fusion Jetpack!)
+      const chassisMat = makeMat({ color: 0x0f172a, roughness: 0.4, metalness: 0.65 });
+      const redVisor = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+      const legL = makeBox(1.6, 3.4, 1.8, chassisMat); legL.position.set(-1.55, 1.7, 0);
+      const legR = makeBox(1.6, 3.4, 1.8, chassisMat); legR.position.set(1.55, 1.7, 0);
+      const torso = makeBox(4.8, 4.4, 3.4, chassisMat); torso.position.y = 5.4;
+      const stripe = makeBox(4.95, 0.7, 3.55, mats.yellowStripe, false, false); stripe.position.y = 4.1;
+      const chestCore = makeCyl(1.1, 1.1, 0.6, 10, mats.radGlow, false, false);
+      chestCore.rotation.x = Math.PI / 2;
+      chestCore.position.set(0, 5.7, 1.6);
+      const head = makeBox(2.6, 1.8, 2.2, mats.darkSteel); head.position.y = 8.4;
+      const visor = makeBox(2.1, 0.52, 0.3, redVisor, false, false); visor.position.set(0, 8.45, 1.12);
+      const jetpack = makeBox(3.4, 3.2, 1.4, mats.darkSteel); jetpack.position.set(0, 5.8, -2.2);
+      const boosterL = makeCyl(0.55, 0.75, 1.2, 8, redVisor, false, false); boosterL.position.set(-1.0, 3.9, -2.3);
+      const boosterR = makeCyl(0.55, 0.75, 1.2, 8, redVisor, false, false); boosterR.position.set(1.0, 3.9, -2.3);
+
+      // Twin Arm Cannons!
+      const armLPivot = new THREE.Group();
+      armLPivot.position.set(-3.2, 6.2, 0.2);
+      const cannonL = makeCyl(0.62, 0.72, 4.6, 8, mats.steel);
+      cannonL.rotation.x = Math.PI / 2;
+      cannonL.position.set(0, -0.6, 1.9);
+      const muzzleL = makeCyl(0.45, 0.45, 0.35, 8, redVisor, false, false);
+      muzzleL.rotation.x = Math.PI / 2;
+      muzzleL.position.set(0, -0.6, 4.25);
+      armLPivot.add(cannonL, muzzleL);
+
+      const armRPivot = new THREE.Group();
+      armRPivot.position.set(3.2, 6.2, 0.2);
+      const cannonR = makeCyl(0.62, 0.72, 4.6, 8, mats.steel);
+      cannonR.rotation.x = Math.PI / 2;
+      cannonR.position.set(0, -0.6, 1.9);
+      const muzzleR = makeCyl(0.45, 0.45, 0.35, 8, redVisor, false, false);
+      muzzleR.rotation.x = Math.PI / 2;
+      muzzleR.position.set(0, -0.6, 4.25);
+      armRPivot.add(cannonR, muzzleR);
+
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(3.8, 0.24, 8, 18), mats.yellowStripe);
+      halo.position.set(0, 6.2, -2.8);
+
+      g.add(legL, legR, torso, stripe, chestCore, head, visor, jetpack, boosterL, boosterR, armLPivot, armRPivot, halo);
+      g.userData.legL = legL;
+      g.userData.legR = legR;
+      g.userData.armL = armLPivot;
+      g.userData.armR = armRPivot;
+      g.userData.chestCore = chestCore;
+      g.userData.halo = halo;
+      return g;
+    }
 
     if (type === 'boss') {
       // Giant 3D Radioactive Titan Boss (최종 보스: 방사능 거신)

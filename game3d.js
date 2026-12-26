@@ -38,6 +38,7 @@
 
   // Boss & 2P / Online HUD Elements
   const bossHudEl = document.getElementById('boss-hud');
+  const bossTitleTextEl = document.getElementById('boss-title-text');
   const bossPhaseBadgeEl = document.getElementById('boss-phase-badge');
   const bossHpBarEl = document.getElementById('boss-hp-bar');
   const bossHpTextEl = document.getElementById('boss-hp-text');
@@ -129,9 +130,9 @@
   const cleanSkyColor = new THREE.Color(0x6ec3e8);
   const radSkyColor = new THREE.Color(0x4b6b28);
   scene.background = cleanSkyColor.clone();
-  scene.fog = new THREE.Fog(cleanSkyColor.getHex(), 65, 225);
+  scene.fog = new THREE.Fog(cleanSkyColor.getHex(), 85, 315);
 
-  const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.5, 440);
+  const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.5, 560);
 
   const renderer = new THREE.WebGLRenderer({
     antialias: !IS_MOBILE_PERF,
@@ -390,7 +391,11 @@
 
     const cityCore = enemies.find((e) => e.id === 'cityCore');
     const labCore = enemies.find((e) => e.id === 'labCore');
-    const boss = enemies.find((e) => e.id === 'titanBoss');
+    const bossStates = {};
+    for (const def of BOSS_DEFS) {
+      const b = enemies.find((e) => e.id === def.id);
+      bossStates[def.id] = b ? Math.ceil(b.hp) : 0;
+    }
 
     const ok = SaveSystem.save({
       diff: selectedDiff,
@@ -409,8 +414,7 @@
       cityCoreHp: cityCore ? cityCore.hp : 0,
       labCoreAlive: !!labCore,
       labCoreHp: labCore ? labCore.hp : 0,
-      bossAlive: !!boss,
-      bossHp: boss ? boss.hp : 0,
+      bossStates,
     });
     if (ok) {
       refreshTitleSaveUI();
@@ -439,7 +443,7 @@
       hunger: 100,
       maxHunger: 100,
       rad: 0,
-      speed: 235,
+      speed: 268,
       weaponIdx: -1,
       craftedWeapons: [false, false, false, false, false, false, false],
       weaponLevels: [1, 1, 1, 1, 1, 1, 1],
@@ -466,12 +470,76 @@
     };
   }
 
+  // 4 Unique 3D Boss Definitions across the expanded 3200x3840 island!
+  const BOSS_DEFS = [
+    {
+      id: 'krakenBoss',
+      type: 'bossKraken',
+      name: '🦑 거대 방사능 크라켄',
+      shortIcon: '🦑',
+      x: 960,
+      y: 1740,
+      r: 40,
+      baseHp: 780,
+      baseDmg: 16,
+      speed: 98,
+      hex: 0xa855f7,
+      mapColor: '#c084fc',
+      summonType: 'octopus',
+    },
+    {
+      id: 'cityBoss',
+      type: 'bossOverlord',
+      name: '🧟 폐도시 군주 · 데스 로드',
+      shortIcon: '🧟',
+      x: 1730,
+      y: 920,
+      r: 40,
+      baseHp: 1050,
+      baseDmg: 20,
+      speed: 118,
+      hex: 0x22c55e,
+      mapColor: '#4ade80',
+      summonType: 'zombie',
+    },
+    {
+      id: 'titanBoss',
+      type: 'boss',
+      name: '👑 방사능 거신',
+      shortIcon: '👑',
+      x: 2080,
+      y: 2060,
+      r: 44,
+      baseHp: 1200,
+      baseDmg: 22,
+      speed: 105,
+      hex: 0xa3e635,
+      mapColor: '#a855f7',
+      summonType: 'slime',
+    },
+    {
+      id: 'mechaBoss',
+      type: 'bossMecha',
+      name: '🤖 오메가 핵 메카',
+      shortIcon: '🤖',
+      x: 2280,
+      y: 2740,
+      r: 46,
+      baseHp: 1550,
+      baseDmg: 25,
+      speed: 112,
+      hex: 0xef4444,
+      mapColor: '#ef4444',
+      summonType: 'guard',
+    },
+  ];
+
   function spawnPlayer2(x = null, y = null) {
     if (player2) {
       entityGroup.remove(player2.model.root);
     }
-    const sx = x !== null ? x : (player ? player.x + 36 : 455);
-    const sy = y !== null ? y : (player ? player.y + 12 : 2035);
+    const sx = x !== null ? x : (player ? player.x + 42 : 710);
+    const sy = y !== null ? y : (player ? player.y + 14 : 3265);
     player2 = createPlayerState(sx, sy, true);
     // Sync weapon visibility to first crafted weapon if any
     const firstOwned = player ? player.craftedWeapons.findIndex(Boolean) : -1;
@@ -520,11 +588,11 @@
       document.querySelectorAll('.diff-btn').forEach((b) => b.classList.toggle('active', b.dataset.diff === selectedDiff));
     }
 
-    player = createPlayerState(420, 2025, false);
+    player = createPlayerState(665, 3255, false);
 
     // If Guest in online mode, create both P1 & P2 placeholders and wait for Host snapshots!
     if (netRole === 'guest') {
-      spawnPlayer2(455, 2035);
+      spawnPlayer2(710, 3265);
       p2HudEl.classList.remove('hidden');
       cursorRing.visible = !touchMode;
       applyTouchModeUI();
@@ -534,7 +602,7 @@
 
     // Spawn 2P immediately in Local Co-op
     if (playMode === 'coop') {
-      spawnPlayer2(455, 2035);
+      spawnPlayer2(710, 3265);
     } else {
       p2HudEl.classList.add('hidden');
     }
@@ -556,15 +624,17 @@
       const hp = saveData && saveData.labCoreHp > 0 ? saveData.labCoreHp : Math.round(450 * d.enemyHp);
       addCoreEnemy('labCore', '핵 실험실 원자로', ZONES.nuclearLab.corePos.x, ZONES.nuclearLab.corePos.y, 42, Math.round(450 * d.enemyHp), Math.round(20 * d.enemyDmg), hp);
     }
-    // Spawn Giant 3D Boss (최종 보스: 방사능 거신) in the central Radiation Zone!
-    if (!saveData || saveData.bossAlive !== false) {
-      const maxBossHp = Math.round(1150 * d.enemyHp);
-      const hp = saveData && saveData.bossHp > 0 ? saveData.bossHp : maxBossHp;
-      addTitanBoss(1300, 1270, maxBossHp, Math.round(22 * d.enemyDmg), hp);
+    // Spawn ALL 4 Giant 3D Bosses across the expanded island!
+    for (const def of BOSS_DEFS) {
+      const savedHp = saveData && saveData.bossStates ? saveData.bossStates[def.id] : undefined;
+      if (savedHp === 0) continue;
+      const maxBossHp = Math.round(def.baseHp * d.enemyHp);
+      const curHp = savedHp && savedHp > 0 ? savedHp : maxBossHp;
+      addBossFromDef(def, maxBossHp, Math.round(def.baseDmg * d.enemyDmg), curHp);
     }
 
-    // Spawn 3D Berry Bushes (lighter count on phones)
-    const bushTarget = IS_MOBILE_PERF ? 14 : 24;
+    // Spawn 3D Berry Bushes (scaled for the bigger island, lighter on phones)
+    const bushTarget = IS_MOBILE_PERF ? 18 : 34;
     for (let i = 0; i < bushTarget; i++) {
       const pos = findSpawnPos((x, y, z) => z === '평원 지대' || z === '해안가 / 강가');
       if (pos) {
@@ -575,35 +645,35 @@
       }
     }
 
-    // Scatter Foods & Materials
-    for (let i = 0; i < 6; i++) {
+    // Scatter Foods & Materials across the expanded island
+    for (let i = 0; i < 9; i++) {
       const p = findSpawnPos((x, y, z) => z === '해안가 / 강가');
       if (p) spawnPickup(p.x, p.y, 'food', 'octopus');
     }
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 9; i++) {
       const p = findSpawnPos((x, y, z) => z === ZONES.ruinedCity.name || z === '평원 지대');
       if (p) spawnPickup(p.x, p.y, 'food', 'bread');
     }
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 8; i++) {
       const p = findSpawnPos((x, y, z) => z === '평원 지대');
       if (p) spawnPickup(p.x, p.y, 'food', 'beef');
     }
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 18; i++) {
       const p = findSpawnPos((x, y, z) => z !== ZONES.base.name);
       if (p) spawnPickup(p.x, p.y, 'scrap', null);
     }
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 20; i++) {
       const p = findSpawnPos((x, y, z) => z === '평원 지대' || z === '해안가 / 강가');
       if (p) spawnPickup(p.x, p.y, 'wood', null);
     }
 
     if (!saveData) {
-      // Starter materials right outside Safe Base
-      spawnPickup(480, 1985, 'wood', null);
-      spawnPickup(515, 2035, 'wood', null);
-      spawnPickup(450, 1925, 'wood', null);
-      spawnPickup(530, 1965, 'scrap', null);
-      spawnPickup(500, 2085, 'scrap', null);
+      // Starter materials right outside Safe Base (665, 3255)
+      spawnPickup(725, 3195, 'wood', null);
+      spawnPickup(768, 3260, 'wood', null);
+      spawnPickup(695, 3135, 'wood', null);
+      spawnPickup(785, 3185, 'scrap', null);
+      spawnPickup(750, 3325, 'scrap', null);
     }
 
     const hazPos = findSpawnPos((x, y, z) => z === ZONES.radZone.name);
@@ -653,8 +723,10 @@
   }
 
   function applyActorSave(actor, data) {
-    actor.x = data.x ?? actor.x;
-    actor.y = data.y ?? actor.y;
+    if (data.x !== undefined && data.y !== undefined && isLand(data.x, data.y)) {
+      actor.x = data.x;
+      actor.y = data.y;
+    }
     actor.hp = Math.max(10, data.hp ?? 100);
     actor.hunger = data.hunger ?? 100;
     actor.rad = data.rad ?? 0;
@@ -689,29 +761,32 @@
     });
   }
 
-  function addTitanBoss(x, y, maxHp, dmg, currentHp = null) {
-    const mesh = Models3D.createEnemy3D('boss');
-    mesh.position.set(mapTo3DX(x), 0, mapTo3DZ(y));
+  function addBossFromDef(def, maxHp, dmg, currentHp = null) {
+    const mesh = Models3D.createEnemy3D(def.type);
+    mesh.position.set(mapTo3DX(def.x), 0, mapTo3DZ(def.y));
     entityGroup.add(mesh);
     enemies.push({
       uid: nextEnemyUid++,
-      id: 'titanBoss',
-      type: 'boss',
-      name: '👑 방사능 거신',
-      x,
-      y,
-      homeX: x,
-      homeY: y,
-      r: 42,
+      id: def.id,
+      type: def.type,
+      name: def.name,
+      shortIcon: def.shortIcon,
+      mapColor: def.mapColor,
+      summonType: def.summonType,
+      x: def.x,
+      y: def.y,
+      homeX: def.x,
+      homeY: def.y,
+      r: def.r,
       hp: currentHp !== null ? currentHp : maxHp,
       maxHp,
-      speed: 102,
+      speed: def.speed,
       dmg,
-      aggro: 520,
-      hex: 0xa3e635,
+      aggro: 580,
+      hex: def.hex,
       isBoss: true,
       enraged: currentHp !== null ? currentHp <= maxHp * 0.5 : false,
-      skillTimer: 2.4,
+      skillTimer: 2.3,
       skillCycle: 0,
       chargeTimer: 0,
       chargeVx: 0,
@@ -737,12 +812,12 @@
 
   function findSpawnPos(predicate) {
     for (let tries = 0; tries < 60; tries++) {
-      const x = 280 + Math.random() * 1440;
-      const y = 220 + Math.random() * 1960;
+      const x = 440 + Math.random() * 2340;
+      const y = 340 + Math.random() * 3180;
       if (!isLand(x, y)) continue;
-      if (player && Math.hypot(x - player.x, y - player.y) < 280) continue;
-      if (Math.hypot(x - ZONES.base.x, y - ZONES.base.y) < ZONES.base.r + 45) continue;
-      if (collidesObstacle(x, y, 24)) continue;
+      if (player && Math.hypot(x - player.x, y - player.y) < 340) continue;
+      if (Math.hypot(x - ZONES.base.x, y - ZONES.base.y) < ZONES.base.r + 65) continue;
+      if (collidesObstacle(x, y, 26)) continue;
       const z = getZoneAt(x, y);
       if (predicate(x, y, z)) return { x, y };
     }
@@ -839,11 +914,15 @@
     return enemies.some((e) => e.id === id && e.hp > 0);
   }
 
-  function getBossAlive() {
+  function getBossesAliveCount() {
     if (netRole === 'guest' && guestStateSnapshot) {
-      return !!guestStateSnapshot.bossAlive;
+      return guestStateSnapshot.bossesAlive ?? 0;
     }
-    return enemies.some((e) => e.id === 'titanBoss' && e.hp > 0);
+    return enemies.filter((e) => e.isBoss && e.hp > 0).length;
+  }
+
+  function getBossAlive() {
+    return getBossesAliveCount() > 0;
   }
 
   // ==================== PLAYER ACTIONS & CRAFTING ====================
@@ -1410,10 +1489,10 @@
       SoundFX.bossRoar();
       camShake = 1.6;
       if (e.mesh && e.mesh.userData.light) e.mesh.userData.light.color.setHex(0xef4444);
-      spawnParticles3D(e.x, e.y, 6.0, 0xef4444, 34, 20);
-      showToast('🔥 최종 보스 「방사능 거신」이 광폭화(2페이즈) 했습니다!! 슬라임을 소환합니다!', 'warn');
-      spawnEnemyType('slime');
-      spawnEnemyType('slime');
+      spawnParticles3D(e.x, e.y, 6.0, 0xef4444, 30, 18);
+      showToast(`🔥 보스 「${e.name}」이(가) 광폭화(2페이즈) 했습니다!! 부하 몬스터를 소환합니다!`, 'warn');
+      spawnEnemyType(e.summonType || 'slime');
+      spawnEnemyType(e.summonType || 'slime');
     }
 
     if (e.hp <= 0) onEnemyKilled(e);
@@ -1426,16 +1505,31 @@
       SoundFX.coreDestroy();
       SoundFX.bossRoar();
       camShake = 2.0;
-      spawnParticles3D(e.x, e.y, 5.5, 0xfacc15, 50, 26);
-      spawnParticles3D(e.x, e.y, 6.5, 0xa3e635, 45, 24);
-      showToast('👑 최종 보스 「방사능 거신」을 쓰러뜨렸습니다!!', 'good');
+      spawnParticles3D(e.x, e.y, 5.5, 0xfacc15, 42, 24);
+      spawnParticles3D(e.x, e.y, 6.5, e.hex || 0xa3e635, 36, 22);
+      showToast(`🏆 보스 「${e.name}」을(를) 격파했습니다!! 엄청난 보상이 떨어집니다!`, 'good');
 
-      for (let i = 0; i < 6; i++) {
-        const a = (Math.PI * 2 * i) / 6;
-        spawnPickup(e.x + Math.cos(a) * 45, e.y + Math.sin(a) * 45, 'scrap', null);
+      const scrapDrops = e.id === 'mechaBoss' ? 8 : 6;
+      for (let i = 0; i < scrapDrops; i++) {
+        const a = (Math.PI * 2 * i) / scrapDrops;
+        spawnPickup(e.x + Math.cos(a) * 48, e.y + Math.sin(a) * 48, 'scrap', null);
       }
-      spawnPickup(e.x + 30, e.y, 'food', 'beef');
-      spawnPickup(e.x - 30, e.y, 'food', 'octopus');
+      if (e.id === 'krakenBoss') {
+        spawnPickup(e.x + 28, e.y, 'food', 'octopus');
+        spawnPickup(e.x - 28, e.y, 'food', 'octopus');
+        spawnPickup(e.x, e.y + 28, 'food', 'octopus');
+      } else if (e.id === 'cityBoss') {
+        spawnPickup(e.x + 28, e.y, 'food', 'bread');
+        spawnPickup(e.x - 28, e.y, 'food', 'bread');
+        spawnPickup(e.x, e.y + 28, 'food', 'beef');
+      } else if (e.id === 'mechaBoss') {
+        spawnPickup(e.x + 28, e.y, 'food', 'beef');
+        spawnPickup(e.x - 28, e.y, 'food', 'beef');
+        spawnPickup(e.x, e.y + 30, 'hazmat', null);
+      } else {
+        spawnPickup(e.x + 30, e.y, 'food', 'beef');
+        spawnPickup(e.x - 30, e.y, 'food', 'octopus');
+      }
 
       enemies = enemies.filter((en) => en.hp > 0);
       if (!getCoreAlive('cityCore') && !getCoreAlive('labCore') && !getBossAlive()) {
@@ -1678,13 +1772,13 @@
     world3D.cityDome.visible = cityAlive;
     world3D.labDome.visible = labAlive;
     if (cityAlive) {
-      const r = (290 + radSpread * 460) * SCALE_3D;
-      world3D.cityDome.scale.set(r, Math.min(26, r * 0.42), r);
+      const r = (460 + radSpread * 720) * SCALE_3D;
+      world3D.cityDome.scale.set(r, Math.min(34, r * 0.4), r);
       world3D.cityDome.material.opacity = 0.1 + Math.sin(gameTime * 2.5) * 0.03;
     }
     if (labAlive) {
-      const r = (310 + radSpread * 520) * SCALE_3D;
-      world3D.labDome.scale.set(r, Math.min(30, r * 0.45), r);
+      const r = (500 + radSpread * 800) * SCALE_3D;
+      world3D.labDome.scale.set(r, Math.min(38, r * 0.42), r);
       world3D.labDome.material.opacity = 0.12 + Math.cos(gameTime * 2.3) * 0.035;
     }
 
@@ -1985,7 +2079,7 @@
       weaponLevels: player.weaponLevels,
       cityAlive: getCoreAlive('cityCore'),
       labAlive: getCoreAlive('labCore'),
-      bossAlive: getBossAlive(),
+      bossesAlive: getBossesAliveCount(),
       p1: {
         x: player.x, y: player.y, zHeight: player.zHeight, angle: player.angle,
         hp: player.hp, hunger: player.hunger, rad: player.rad, hazmat: player.hazmat,
@@ -2304,51 +2398,59 @@
             e.skillCycle++;
 
             if (pattern === 0) {
-              // Pattern 1: Ground Slam Shockwave (Jump with Space to dodge!)
+              // Pattern 1: Shockwave Slam / Tentacle Sweep / Laser Ring!
               e.slamAnim = 0.45;
               SoundFX.bossSlam();
               camShake = Math.max(camShake, 1.25);
-              const blastR = e.enraged ? 235 : 195;
-              const ringGeo = new THREE.RingGeometry(blastR * SCALE_3D * 0.75, blastR * SCALE_3D, 32);
-              ringGeo.rotateX(-Math.PI / 2);
-              const ringMesh = new THREE.Mesh(
-                ringGeo,
-                new THREE.MeshBasicMaterial({
-                  color: e.enraged ? 0xef4444 : 0xa3e635,
-                  transparent: true,
-                  opacity: 0.9,
-                  side: THREE.DoubleSide,
-                })
-              );
-              ringMesh.position.set(mapTo3DX(e.x), 0.35, mapTo3DZ(e.y));
-              entityGroup.add(ringMesh);
-              swingEffects3D.push({ mesh: ringMesh, life: 0.42, maxLife: 0.42, expand: 1.35 });
-              spawnParticles3D(e.x, e.y, 1.5, e.enraged ? 0xef4444 : 0xa3e635, 22, 18);
+              if (e.type === 'bossMecha') {
+                // Omega Mecha: 12-way 360° Red Laser Ring!
+                const ringCnt = e.enraged ? 14 : 10;
+                for (let k = 0; k < ringCnt; k++) {
+                  const oa = a + (Math.PI * 2 * k) / ringCnt;
+                  spawnEnemyOrb(e.x + Math.cos(oa) * (e.r + 8), e.y + Math.sin(oa) * (e.r + 8), oa, e.enraged ? 305 : 255, e.dmg, 0xef4444);
+                }
+                addFloatingText(e.x, e.y, 12.2, '☢️ 전방위 레이저 링!', '#f87171', 18);
+              } else {
+                const blastR = e.enraged ? 245 : 205;
+                const ringColor = e.enraged ? 0xef4444 : e.hex || 0xa3e635;
+                const ringGeo = new THREE.RingGeometry(blastR * SCALE_3D * 0.75, blastR * SCALE_3D, 28);
+                ringGeo.rotateX(-Math.PI / 2);
+                const ringMesh = new THREE.Mesh(
+                  ringGeo,
+                  new THREE.MeshBasicMaterial({ color: ringColor, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+                );
+                ringMesh.position.set(mapTo3DX(e.x), 0.35, mapTo3DZ(e.y));
+                entityGroup.add(ringMesh);
+                swingEffects3D.push({ mesh: ringMesh, life: 0.42, maxLife: 0.42, expand: 1.35 });
+                spawnParticles3D(e.x, e.y, 1.5, ringColor, 18, 16);
 
-              for (const p of activePlayers) {
-                if (Math.hypot(p.x - e.x, p.y - e.y) <= blastR && p.zHeight < 1.3) {
-                  hurtActor(p, Math.round(e.dmg * 1.15), '방사능 거신의 대지 강타 충격파에 맞았습니다! (Space 점프로 회피!)');
+                for (const p of activePlayers) {
+                  if (Math.hypot(p.x - e.x, p.y - e.y) <= blastR && p.zHeight < 1.3) {
+                    hurtActor(p, Math.round(e.dmg * 1.15), `${e.name}의 충격파에 맞았습니다! (Space 점프로 회피!)`);
+                  }
                 }
               }
             } else if (pattern === 1) {
-              // Pattern 2: Radioactive Plasma Barrage
+              // Pattern 2: Signature Ranged Barrage per Boss!
               SoundFX.bossRoar();
-              const count = e.enraged ? 9 : 5;
-              const spread = e.enraged ? Math.PI * 1.5 : 1.15;
+              const orbColor = e.enraged ? 0xef4444 : e.hex || 0xa3e635;
+              const count = e.type === 'bossOverlord' ? (e.enraged ? 5 : 3) : e.type === 'bossMecha' ? (e.enraged ? 7 : 4) : (e.enraged ? 9 : 6);
+              const spread = e.type === 'bossOverlord' ? 0.7 : (e.enraged ? 1.8 : 1.15);
+              const spd = e.type === 'bossMecha' ? 330 : e.type === 'bossOverlord' ? 310 : (e.enraged ? 285 : 240);
               for (let k = 0; k < count; k++) {
                 const off = count === 1 ? 0 : (k / (count - 1) - 0.5) * spread;
                 const oa = a + off;
-                spawnEnemyOrb(e.x + Math.cos(oa) * (e.r + 8), e.y + Math.sin(oa) * (e.r + 8), oa, e.enraged ? 285 : 240, e.dmg, e.enraged ? 0xef4444 : 0xa3e635);
+                spawnEnemyOrb(e.x + Math.cos(oa) * (e.r + 8), e.y + Math.sin(oa) * (e.r + 8), oa, spd, e.dmg, orbColor);
               }
             } else {
-              // Pattern 3: Titan Charge!
+              // Pattern 3: Boss Rush / Booster Charge!
               SoundFX.bossRoar();
               e.facing = a;
-              const cSpd = e.enraged ? 390 : 320;
+              const cSpd = (e.type === 'bossOverlord' || e.type === 'bossMecha' ? 410 : 340) * (e.enraged ? 1.2 : 1.0);
               e.chargeVx = Math.cos(a) * cSpd;
               e.chargeVy = Math.sin(a) * cSpd;
               e.chargeTimer = 0.62;
-              addFloatingText(e.x, e.y, 12.2, '⚡ 거신 돌진!', '#f87171', 18);
+              addFloatingText(e.x, e.y, 12.2, `⚡ ${e.shortIcon || '👑'} 보스 돌진!`, '#f87171', 18);
             }
           }
         } else {
@@ -2371,6 +2473,11 @@
         if (e.mesh.userData.legR) e.mesh.userData.legR.rotation.x = -stomp;
         if (e.mesh.userData.armL) e.mesh.userData.armL.rotation.x = e.slamAnim > 0 ? -1.8 : -stomp * 0.7;
         if (e.mesh.userData.armR) e.mesh.userData.armR.rotation.x = e.slamAnim > 0 ? -1.8 : stomp * 0.7;
+        if (e.mesh.userData.tentacles) {
+          e.mesh.userData.tentacles.forEach((t, idx) => {
+            t.scale.y = 0.85 + Math.sin(gameTime * 8 + idx) * 0.2;
+          });
+        }
 
         const jumpLift = e.slamAnim > 0 ? Math.sin((e.slamAnim / 0.45) * Math.PI) * 3.2 : Math.abs(stomp) * 0.4;
         e.mesh.position.set(mapTo3DX(e.x), jumpLift, mapTo3DZ(e.y));
@@ -2614,14 +2721,15 @@
     // Enemy & Boss Core HP bars
     for (const e of enemies) {
       if (e.isBoss) {
-        if (Math.hypot(e.x - local.x, e.y - local.y) > 720) continue;
+        if (Math.hypot(e.x - local.x, e.y - local.y) > 760) continue;
         const sp = projectToScreen(mapTo3DX(e.x), 11.6, mapTo3DZ(e.y));
         if (!sp) continue;
         octx.font = '800 15px "Malgun Gothic", sans-serif';
+        const label = e.enraged ? `🔥 ${e.name}` : e.name;
         octx.fillStyle = '#0f172a';
-        octx.fillText(e.enraged ? '🔥 👑 방사능 거신' : '👑 방사능 거신', sp.x + 1.5, sp.y + 1.5);
+        octx.fillText(label, sp.x + 1.5, sp.y + 1.5);
         octx.fillStyle = e.enraged ? '#f87171' : '#fef08a';
-        octx.fillText(e.enraged ? '🔥 👑 방사능 거신' : '👑 방사능 거신', sp.x, sp.y);
+        octx.fillText(label, sp.x, sp.y);
         continue;
       }
       if (!e.isCore && e.hp >= e.maxHp) continue;
@@ -2689,22 +2797,35 @@
 
     const cityAlive = getCoreAlive('cityCore');
     const labAlive = getCoreAlive('labCore');
-    const bossAlive = getBossAlive();
+    const bossesLeft = getBossesAliveCount();
+    const bossesDefeated = BOSS_DEFS.length - bossesLeft;
     missionCityEl.textContent = cityAlive ? '⬜ 폐도시 방사능 오염원 파괴' : '✅ 폐도시 방사능 오염원 정화 완료!';
     missionCityEl.classList.toggle('done', !cityAlive);
     missionLabEl.textContent = labAlive ? '⬜ 핵 실험실 원자로 파괴' : '✅ 핵 실험실 원자로 정화 완료!';
     missionLabEl.classList.toggle('done', !labAlive);
-    missionBossEl.textContent = bossAlive ? '⬜ 👑 최종 보스 「방사능 거신」 처치' : '✅ 👑 최종 보스 「방사능 거신」 처치 완료!';
-    missionBossEl.classList.toggle('done', !bossAlive);
+    missionBossEl.textContent = bossesLeft > 0
+      ? `⬜ 👑 보스 4종 처치 (${bossesDefeated}/${BOSS_DEFS.length})`
+      : '✅ 👑 모든 3D 보스 4종 처치 완료!';
+    missionBossEl.classList.toggle('done', bossesLeft === 0);
 
-    // Boss HP Bar HUD (visible when near Boss or Boss is damaged!)
-    const bossEnt = enemies.find((e) => e.type === 'boss');
-    if (bossEnt && (bossEnt.hp < bossEnt.maxHp || Math.hypot(bossEnt.x - local.x, bossEnt.y - local.y) < 620)) {
+    // Dynamic Boss HP Bar HUD (shows the closest active Boss!)
+    let activeBoss = null;
+    let bestBossDist = 760;
+    for (const e of enemies) {
+      if (!e.isBoss) continue;
+      const bd = Math.hypot(e.x - local.x, e.y - local.y);
+      if (bd < bestBossDist) {
+        bestBossDist = bd;
+        activeBoss = e;
+      }
+    }
+    if (activeBoss) {
       bossHudEl.classList.remove('hidden');
-      bossHudEl.classList.toggle('enraged', !!bossEnt.enraged);
-      bossPhaseBadgeEl.textContent = bossEnt.enraged ? '🔥 2페이즈 광폭화' : '1페이즈';
-      bossHpBarEl.style.width = `${Math.max(0, (bossEnt.hp / bossEnt.maxHp) * 100)}%`;
-      bossHpTextEl.textContent = `${Math.ceil(bossEnt.hp)} / ${bossEnt.maxHp}`;
+      bossHudEl.classList.toggle('enraged', !!activeBoss.enraged);
+      if (bossTitleTextEl) bossTitleTextEl.textContent = activeBoss.name;
+      bossPhaseBadgeEl.textContent = activeBoss.enraged ? '🔥 2페이즈 광폭화' : '1페이즈';
+      bossHpBarEl.style.width = `${Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 100)}%`;
+      bossHpTextEl.textContent = `${Math.ceil(activeBoss.hp)} / ${activeBoss.maxHp}`;
     } else {
       bossHudEl.classList.add('hidden');
     }
@@ -2824,14 +2945,14 @@
     const cityAlive = getCoreAlive('cityCore');
     const labAlive = getCoreAlive('labCore');
     if (cityAlive) {
-      const r = 290 + radSpread * 460;
+      const r = 460 + radSpread * 720;
       targetCtx.fillStyle = 'rgba(132, 204, 22, 0.28)';
       targetCtx.beginPath();
       targetCtx.arc(ZONES.ruinedCity.corePos.x, ZONES.ruinedCity.corePos.y, r, 0, Math.PI * 2);
       targetCtx.fill();
     }
     if (labAlive) {
-      const r = 310 + radSpread * 520;
+      const r = 500 + radSpread * 800;
       targetCtx.fillStyle = 'rgba(163, 230, 53, 0.32)';
       targetCtx.beginPath();
       targetCtx.arc(ZONES.nuclearLab.corePos.x, ZONES.nuclearLab.corePos.y, r, 0, Math.PI * 2);
@@ -2840,62 +2961,69 @@
 
     targetCtx.fillStyle = '#facc15';
     targetCtx.beginPath();
-    targetCtx.arc(ZONES.base.x, ZONES.base.y, 70, 0, Math.PI * 2);
+    targetCtx.arc(ZONES.base.x, ZONES.base.y, 95, 0, Math.PI * 2);
     targetCtx.fill();
 
     targetCtx.fillStyle = '#ef4444';
     if (cityAlive) {
       targetCtx.beginPath();
-      targetCtx.arc(ZONES.ruinedCity.corePos.x, ZONES.ruinedCity.corePos.y, 55, 0, Math.PI * 2);
+      targetCtx.arc(ZONES.ruinedCity.corePos.x, ZONES.ruinedCity.corePos.y, 75, 0, Math.PI * 2);
       targetCtx.fill();
     }
     if (labAlive) {
       targetCtx.beginPath();
-      targetCtx.arc(ZONES.nuclearLab.corePos.x, ZONES.nuclearLab.corePos.y, 60, 0, Math.PI * 2);
+      targetCtx.arc(ZONES.nuclearLab.corePos.x, ZONES.nuclearLab.corePos.y, 82, 0, Math.PI * 2);
       targetCtx.fill();
     }
 
-    // Giant Boss Marker on Minimap!
-    const bossMapEnt = enemies.find((e) => e.type === 'boss');
-    if (bossMapEnt) {
-      targetCtx.fillStyle = bossMapEnt.enraged ? '#ef4444' : '#a855f7';
+    // All 4 Giant Boss Markers live on Minimap & Big Map!
+    for (const bEnt of enemies) {
+      if (!bEnt.isBoss) continue;
+      targetCtx.fillStyle = bEnt.enraged ? '#ef4444' : (bEnt.mapColor || '#a855f7');
       targetCtx.strokeStyle = '#fef08a';
-      targetCtx.lineWidth = 28;
+      targetCtx.lineWidth = 36;
       targetCtx.beginPath();
-      targetCtx.arc(bossMapEnt.x, bossMapEnt.y, 76, 0, Math.PI * 2);
+      targetCtx.arc(bEnt.x, bEnt.y, 96, 0, Math.PI * 2);
       targetCtx.fill();
       targetCtx.stroke();
+      if (detailed && bEnt.shortIcon) {
+        targetCtx.font = '140px sans-serif';
+        targetCtx.textAlign = 'center';
+        targetCtx.textBaseline = 'middle';
+        targetCtx.fillText(bEnt.shortIcon, bEnt.x, bEnt.y - 140);
+      }
     }
 
     targetCtx.textAlign = 'center';
+    targetCtx.textBaseline = 'alphabetic';
     targetCtx.fillStyle = '#ffffff';
-    targetCtx.font = detailed ? '800 90px "Malgun Gothic", sans-serif' : '800 105px "Malgun Gothic", sans-serif';
-    targetCtx.fillText('바다', 200, 740);
-    targetCtx.fillText('강', 640, 1590);
-    targetCtx.fillText('폐도시', ZONES.ruinedCity.x, ZONES.ruinedCity.y + 115);
-    targetCtx.fillText('방사능', ZONES.radZone.x, ZONES.radZone.y + 30);
-    targetCtx.fillText('핵실험실', ZONES.nuclearLab.x, ZONES.nuclearLab.y + 145);
+    targetCtx.font = detailed ? '800 135px "Malgun Gothic", sans-serif' : '800 155px "Malgun Gothic", sans-serif';
+    targetCtx.fillText('바다', 320, 1180);
+    targetCtx.fillText('강', 1020, 2540);
+    targetCtx.fillText('폐도시', ZONES.ruinedCity.x, ZONES.ruinedCity.y + 185);
+    targetCtx.fillText('방사능', ZONES.radZone.x, ZONES.radZone.y + 50);
+    targetCtx.fillText('핵실험실', ZONES.nuclearLab.x, ZONES.nuclearLab.y + 230);
     if (detailed) {
       targetCtx.fillStyle = '#fef08a';
-      targetCtx.font = '800 72px "Malgun Gothic", sans-serif';
-      targetCtx.fillText('집(기지)', ZONES.base.x + 80, ZONES.base.y - 80);
+      targetCtx.font = '800 110px "Malgun Gothic", sans-serif';
+      targetCtx.fillText('집(기지)', ZONES.base.x + 120, ZONES.base.y - 125);
     }
 
     if (player) {
       targetCtx.fillStyle = '#38bdf8';
       targetCtx.strokeStyle = '#ffffff';
-      targetCtx.lineWidth = 26;
+      targetCtx.lineWidth = 36;
       targetCtx.beginPath();
-      targetCtx.arc(player.x, player.y, 58, 0, Math.PI * 2);
+      targetCtx.arc(player.x, player.y, 82, 0, Math.PI * 2);
       targetCtx.fill();
       targetCtx.stroke();
     }
     if (player2) {
       targetCtx.fillStyle = '#f97316';
       targetCtx.strokeStyle = '#ffffff';
-      targetCtx.lineWidth = 26;
+      targetCtx.lineWidth = 36;
       targetCtx.beginPath();
-      targetCtx.arc(player2.x, player2.y, 58, 0, Math.PI * 2);
+      targetCtx.arc(player2.x, player2.y, 82, 0, Math.PI * 2);
       targetCtx.fill();
       targetCtx.stroke();
     }
@@ -2913,8 +3041,8 @@
       if (state === 'title') {
         gameTime += dt;
         const a = gameTime * 0.14;
-        camera.position.set(Math.sin(a) * 120, 68, Math.cos(a) * 135);
-        camera.lookAt(5, 0, 5);
+        camera.position.set(Math.sin(a) * 185, 96, Math.cos(a) * 205);
+        camera.lookAt(8, 0, 8);
         animateWorldAtmosphere(dt, 0.08);
       } else if (state === 'playing') {
         update(dt);

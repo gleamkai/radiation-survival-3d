@@ -1,94 +1,94 @@
-// Blueprint Island Map Geometry & Dynamic Radiation Spreading
-const WORLD_W = 2000;
-const WORLD_H = 2400;
+// Expanded Blueprint Island Map Geometry (3200 x 3840 - 2.5x Larger World!) & Dynamic Radiation Spreading
+const WORLD_W = 3200;
+const WORLD_H = 3840;
 
-// Island coastline polygon faithfully matching the user's hand-drawn map:
-// Sea (바다) on the left with a deep central bay, Ruined City at top, Nuclear Lab at bottom-right, Base at bottom-left.
+// Island coastline polygon faithfully scaled 1.6x from the user's hand-drawn blueprint!
 const ISLAND_POLY = [
-  { x: 840, y: 215 },
-  { x: 1120, y: 195 },
-  { x: 1460, y: 225 },
-  { x: 1660, y: 340 },
-  { x: 1755, y: 580 },
-  { x: 1755, y: 980 },
-  { x: 1725, y: 1380 },
-  { x: 1690, y: 1790 },
-  { x: 1650, y: 2120 },
-  { x: 1520, y: 2215 },
-  { x: 1200, y: 2180 },
-  { x: 820, y: 2185 },
-  { x: 460, y: 2215 },
-  { x: 325, y: 2135 },
-  { x: 270, y: 1920 },
-  { x: 265, y: 1600 },
-  { x: 295, y: 1320 },
-  { x: 390, y: 1110 },
-  { x: 520, y: 970 },
-  { x: 740, y: 995 },
-  { x: 960, y: 995 },
-  { x: 1020, y: 1045 },
-  // Central sea bay curving up-right then up-left
-  { x: 1150, y: 1125 },
-  { x: 1245, y: 1055 },
-  { x: 1165, y: 910 },
-  { x: 965, y: 785 },
-  { x: 820, y: 655 },
-  { x: 755, y: 460 },
-  { x: 770, y: 300 },
+  { x: 1344, y: 344 },
+  { x: 1792, y: 312 },
+  { x: 2336, y: 360 },
+  { x: 2656, y: 544 },
+  { x: 2808, y: 928 },
+  { x: 2808, y: 1568 },
+  { x: 2760, y: 2208 },
+  { x: 2704, y: 2864 },
+  { x: 2640, y: 3392 },
+  { x: 2432, y: 3544 },
+  { x: 1920, y: 3488 },
+  { x: 1312, y: 3496 },
+  { x: 736, y: 3544 },
+  { x: 520, y: 3416 },
+  { x: 432, y: 3072 },
+  { x: 424, y: 2560 },
+  { x: 472, y: 2112 },
+  { x: 624, y: 1776 },
+  { x: 832, y: 1552 },
+  { x: 1184, y: 1592 },
+  { x: 1536, y: 1592 },
+  { x: 1632, y: 1672 },
+  // Deep central sea bay curving up-right then up-left
+  { x: 1840, y: 1800 },
+  { x: 1992, y: 1688 },
+  { x: 1864, y: 1456 },
+  { x: 1544, y: 1256 },
+  { x: 1312, y: 1048 },
+  { x: 1208, y: 736 },
+  { x: 1232, y: 480 },
 ];
 
-// Curved river (강) branching from the central bay, sweeping west-south and ending inland
+// Curved river (강) scaled cleanly across the expanded island
 const RIVER_CURVE = [
-  { x: 1115, y: 1085, r: 58 },
-  { x: 940, y: 1120, r: 56 },
-  { x: 745, y: 1185, r: 58 },
-  { x: 590, y: 1325, r: 62 },
-  { x: 545, y: 1500, r: 60 },
-  { x: 615, y: 1665, r: 56 },
-  { x: 780, y: 1745, r: 52 },
-  { x: 965, y: 1755, r: 44 },
+  { x: 1784, y: 1736, r: 86 },
+  { x: 1504, y: 1792, r: 84 },
+  { x: 1192, y: 1896, r: 86 },
+  { x: 944, y: 2120, r: 92 },
+  { x: 872, y: 2400, r: 88 },
+  { x: 984, y: 2664, r: 84 },
+  { x: 1248, y: 2792, r: 78 },
+  { x: 1544, y: 2808, r: 66 },
 ];
 
-// Wooden bridges across the river so the player can move smoothly across the island
+// 3 Wooden bridges across the wider curved river for smooth exploration!
 const BRIDGES = [
-  { x: 565, y: 1410, w: 155, h: 66, angle: -0.18 },
-  { x: 845, y: 1752, w: 72, h: 145, angle: 0.08 },
+  { x: 1330, y: 1850, w: 96, h: 215, angle: -0.32 },
+  { x: 904, y: 2256, w: 230, h: 88, angle: -0.18 },
+  { x: 1352, y: 2802, w: 96, h: 210, angle: 0.08 },
 ];
 
-// Named zones matching the blueprint
+// Expanded Named Zones matching the blueprint + 4 Boss Arena locations!
 const ZONES = {
   base: {
     id: 'base',
     name: '안전 기지 (집)',
-    x: 395,
-    y: 2055,
-    r: 175,
+    x: 632,
+    y: 3288,
+    r: 235,
   },
   ruinedCity: {
     id: 'city',
     name: '폐도시 (방사능 퍼짐)',
-    x: 1085,
-    y: 425,
-    rx: 335,
-    ry: 215,
-    corePos: { x: 1080, y: 405 },
+    x: 1736,
+    y: 680,
+    rx: 530,
+    ry: 340,
+    corePos: { x: 1728, y: 640 },
   },
   radZone: {
     id: 'radZone',
     name: '방사능 지역',
-    x: 1315,
-    y: 1295,
-    rx: 280,
-    ry: 245,
+    x: 2104,
+    y: 2072,
+    rx: 445,
+    ry: 390,
   },
   nuclearLab: {
     id: 'lab',
     name: '핵 실험실 (방사능 퍼짐)',
-    x: 1450,
-    y: 1815,
-    rx: 255,
-    ry: 345,
-    corePos: { x: 1475, y: 1835 },
+    x: 2320,
+    y: 2904,
+    rx: 405,
+    ry: 545,
+    corePos: { x: 2360, y: 2940 },
   },
 };
 
@@ -142,13 +142,13 @@ function isInRiver(x, y) {
 }
 
 function isLand(x, y) {
-  if (x < 40 || x > WORLD_W - 40 || y < 40 || y > WORLD_H - 40) return false;
+  if (x < 60 || x > WORLD_W - 60 || y < 60 || y > WORLD_H - 60) return false;
   if (!pointInPoly(x, y, ISLAND_POLY)) return false;
   if (isInRiver(x, y) && !isOnBridge(x, y)) return false;
   return true;
 }
 
-function isNearWater(x, y, pad = 95) {
+function isNearWater(x, y, pad = 135) {
   if (!isLand(x, y)) return false;
   const dirs = [
     [pad, 0], [-pad, 0], [0, pad], [0, -pad],
@@ -185,41 +185,37 @@ function getZoneAt(x, y) {
     return ZONES.radZone.name;
   }
   if (isOnBridge(x, y)) return '강 다리';
-  if (isNearWater(x, y, 85)) return '해안가 / 강가';
+  if (isNearWater(x, y, 120)) return '해안가 / 강가';
   return '평원 지대';
 }
 
-// Compute live radiation intensity (0..1) at any point, including dynamic spread from Ruined City & Nuclear Lab!
+// Live radiation intensity (0..1) scaled to the expanded island
 function getRadiationIntensity(x, y, radSpread, cityAlive, labAlive) {
-  // Safe base completely shields against radiation
   if (Math.hypot(x - ZONES.base.x, y - ZONES.base.y) <= ZONES.base.r * 0.92) {
     return 0;
   }
 
   let level = 0;
 
-  // 1. Ruined City spreading radiation
   if (cityAlive) {
-    const cityRadius = 290 + radSpread * 460;
+    const cityRadius = 460 + radSpread * 720;
     const dCity = Math.hypot(x - ZONES.ruinedCity.corePos.x, y - ZONES.ruinedCity.corePos.y);
     if (dCity < cityRadius) {
       level = Math.max(level, Math.min(1, (1 - dCity / cityRadius) * 1.15));
     }
   }
 
-  // 2. Nuclear Lab spreading radiation (stronger!)
   if (labAlive) {
-    const labRadius = 310 + radSpread * 520;
+    const labRadius = 500 + radSpread * 800;
     const dLab = Math.hypot(x - ZONES.nuclearLab.corePos.x, y - ZONES.nuclearLab.corePos.y);
     if (dLab < labRadius) {
       level = Math.max(level, Math.min(1, (1 - dLab / labRadius) * 1.35));
     }
   }
 
-  // 3. Central Radiation Zone ambient radiation (reduces once both cores are destroyed)
   if (cityAlive || labAlive) {
     const dMid = Math.hypot(x - ZONES.radZone.x, y - ZONES.radZone.y);
-    const midRadius = 250 + radSpread * 160;
+    const midRadius = 400 + radSpread * 250;
     if (dMid < midRadius) {
       const mult = cityAlive && labAlive ? 0.55 : 0.25;
       level = Math.max(level, (1 - dMid / midRadius) * mult);
@@ -229,100 +225,101 @@ function getRadiationIntensity(x, y, radSpread, cityAlive, labAlive) {
   return level;
 }
 
-// Generate static props & solid obstacles (buildings, trees, rocks, lab walls)
+// Generate props & solid obstacles across the huge 3200 x 3840 island
 function generateMapProps() {
-  const obstacles = []; // solid collision objects {x, y, r, type, w, h}
-  const decor = [];     // non-blocking ground details
+  const obstacles = [];
+  const decor = [];
 
   // Safe Base cabin (bottom-left corner)
-  obstacles.push({ x: 350, y: 2095, r: 38, type: 'cabin' });
+  obstacles.push({ x: 560, y: 3350, r: 42, type: 'cabin' });
 
-  // Ruined City buildings (top zone) - leaving clear paths to the core at (1080, 405)
+  // Expanded Ruined City buildings (leaving wide avenues & boss arena around core/boss)
   const cityBuildings = [
-    { x: 890, y: 310, w: 96, h: 64 },
-    { x: 1265, y: 295, w: 105, h: 68 },
-    { x: 870, y: 495, w: 86, h: 60 },
-    { x: 1280, y: 505, w: 94, h: 64 },
-    { x: 1475, y: 420, w: 88, h: 72 },
+    { x: 1410, y: 495, w: 115, h: 78 },
+    { x: 2040, y: 470, w: 120, h: 82 },
+    { x: 1385, y: 800, w: 105, h: 72 },
+    { x: 2065, y: 815, w: 112, h: 76 },
+    { x: 2370, y: 670, w: 108, h: 86 },
+    { x: 2480, y: 950, w: 102, h: 74 },
+    { x: 1550, y: 1020, w: 96, h: 68 },
   ];
-  for (const b of cityBuildings) {
-    obstacles.push({ ...b, type: 'ruin' });
-  }
+  for (const b of cityBuildings) obstacles.push({ ...b, type: 'ruin' });
 
   // Rusted cars in Ruined City
   const cars = [
-    { x: 1010, y: 550, w: 54, h: 28 },
-    { x: 1185, y: 280, w: 54, h: 28 },
-    { x: 1385, y: 615, w: 54, h: 28 },
+    { x: 1615, y: 880, w: 58, h: 30 },
+    { x: 1895, y: 450, w: 58, h: 30 },
+    { x: 2215, y: 985, w: 58, h: 30 },
+    { x: 2380, y: 1240, w: 58, h: 30 },
   ];
-  for (const c of cars) {
-    obstacles.push({ ...c, type: 'car' });
-  }
+  for (const c of cars) obstacles.push({ ...c, type: 'car' });
 
-  // Nuclear Lab structures (bottom-right) - leaving spacious entrances from north & west
+  // Expanded Nuclear Lab bunkers (spacious arena for Omega Mecha Boss & Reactor Core)
   const labStructures = [
-    { x: 1315, y: 1625, w: 72, h: 52 },
-    { x: 1585, y: 1650, w: 78, h: 58 },
-    { x: 1575, y: 2010, w: 88, h: 62 },
-    { x: 1320, y: 2035, w: 74, h: 54 },
+    { x: 2080, y: 2560, w: 88, h: 62 },
+    { x: 2545, y: 2610, w: 92, h: 66 },
+    { x: 2530, y: 3210, w: 98, h: 68 },
+    { x: 2100, y: 3250, w: 86, h: 62 },
+    { x: 1960, y: 2910, w: 72, h: 64 },
   ];
-  for (const s of labStructures) {
-    obstacles.push({ ...s, type: 'labWall' });
-  }
+  for (const s of labStructures) obstacles.push({ ...s, type: 'labWall' });
 
-  // Deterministic pseudo-random for trees, rocks, barrels
   let seed = 20261226;
   function rand() {
     seed = (seed * 1664525 + 1013904223) % 4294967296;
     return seed / 4294967296;
   }
 
+  // Boss spawn clearings so bosses never spawn stuck in a tree
+  const clearings = [
+    { x: ZONES.base.x, y: ZONES.base.y, r: 270 },
+    { x: ZONES.ruinedCity.corePos.x, y: ZONES.ruinedCity.corePos.y, r: 170 },
+    { x: ZONES.nuclearLab.corePos.x, y: ZONES.nuclearLab.corePos.y, r: 190 },
+    { x: 960, y: 1740, r: 170 },   // Kraken Boss clearing
+    { x: 1730, y: 920, r: 170 },   // City Overlord Boss clearing
+    { x: 2080, y: 2060, r: 190 },  // Titan Boss clearing
+    { x: 2280, y: 2740, r: 180 },  // Omega Mecha Boss clearing
+  ];
+
   function tooCloseToObstacle(x, y, minDist) {
-    if (Math.hypot(x - ZONES.base.x, y - ZONES.base.y) < 190) return true;
-    if (Math.hypot(x - ZONES.ruinedCity.corePos.x, y - ZONES.ruinedCity.corePos.y) < 130) return true;
-    if (Math.hypot(x - ZONES.nuclearLab.corePos.x, y - ZONES.nuclearLab.corePos.y) < 140) return true;
+    for (const cl of clearings) {
+      if (Math.hypot(x - cl.x, y - cl.y) < cl.r) return true;
+    }
     for (const b of BRIDGES) {
-      if (Math.hypot(x - b.x, y - b.y) < 135) return true;
+      if (Math.hypot(x - b.x, y - b.y) < 175) return true;
     }
     for (const o of obstacles) {
-      const ox = o.w ? o.x : o.x;
-      const oy = o.h ? o.y : o.y;
       const or = o.r || Math.max(o.w, o.h) * 0.65;
-      if (Math.hypot(x - ox, y - oy) < or + minDist) return true;
+      if (Math.hypot(x - o.x, y - o.y) < or + minDist) return true;
     }
     return false;
   }
 
-  // Trees in green/safe areas, dead trees & barrels in radiation/city/lab areas
-  for (let i = 0; i < 150; i++) {
-    const x = 280 + rand() * 1440;
-    const y = 230 + rand() * 1950;
+  // Trees, dead trees, rocks, barrels distributed across the larger island (balanced count for mobile!)
+  for (let i = 0; i < 185; i++) {
+    const x = 440 + rand() * 2340;
+    const y = 340 + rand() * 3160;
     if (!isLand(x, y)) continue;
-    if (isNearWater(x, y, 36)) continue;
-    if (tooCloseToObstacle(x, y, 52)) continue;
+    if (isNearWater(x, y, 48)) continue;
+    if (tooCloseToObstacle(x, y, 75)) continue;
 
     const zone = getZoneAt(x, y);
     if (zone === ZONES.ruinedCity.name || zone === ZONES.nuclearLab.name) {
-      if (rand() < 0.45) {
-        obstacles.push({ x, y, r: 16, type: 'barrel' });
-      }
+      if (rand() < 0.45) obstacles.push({ x, y, r: 16, type: 'barrel' });
     } else if (zone === ZONES.radZone.name) {
-      obstacles.push({ x, y, r: 20, type: rand() < 0.6 ? 'deadTree' : 'barrel' });
+      obstacles.push({ x, y, r: 22, type: rand() < 0.6 ? 'deadTree' : 'barrel' });
     } else {
-      obstacles.push({ x, y, r: 22, type: rand() < 0.78 ? 'tree' : 'rock' });
+      obstacles.push({ x, y, r: 24, type: rand() < 0.78 ? 'tree' : 'rock' });
     }
   }
 
-  // Ground details (grass tufts, cracks, toxic puddles)
-  for (let i = 0; i < 180; i++) {
-    const x = 280 + rand() * 1440;
-    const y = 230 + rand() * 1950;
+  for (let i = 0; i < 160; i++) {
+    const x = 440 + rand() * 2340;
+    const y = 340 + rand() * 3160;
     if (!isLand(x, y)) continue;
     const zone = getZoneAt(x, y);
     if (zone === ZONES.radZone.name || zone === ZONES.nuclearLab.name || zone === ZONES.ruinedCity.name) {
-      decor.push({ x, y, r: 12 + rand() * 18, type: 'puddle' });
-    } else {
-      decor.push({ x, y, r: 5 + rand() * 6, type: 'grass' });
+      decor.push({ x, y, r: 14 + rand() * 22, type: 'puddle' });
     }
   }
 
