@@ -889,9 +889,74 @@ const Models3D = (() => {
     };
   }
 
-  // 3D Monsters & Boss Cores!
+  // 3D Monsters & Boss Cores & Giant Radioactive Titan Boss!
   function createEnemy3D(type) {
     const g = new THREE.Group();
+
+    if (type === 'boss') {
+      // Giant 3D Radioactive Titan Boss (최종 보스: 방사능 거신)
+      const armorMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.45 });
+      const fleshMat = new THREE.MeshStandardMaterial({ color: 0x365314, roughness: 0.75 });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+      const spikeMat = new THREE.MeshStandardMaterial({ color: 0xa3e635, emissive: 0x65a30d, emissiveIntensity: 0.9 });
+
+      // Heavy Legs
+      const legL = makeBox(1.5, 3.0, 1.6, armorMat); legL.position.set(-1.35, 1.5, 0);
+      const legR = makeBox(1.5, 3.0, 1.6, armorMat); legR.position.set(1.35, 1.5, 0);
+
+      // Massive Armored Torso + Glowing Nuclear Chest Core
+      const torso = makeBox(4.4, 4.2, 2.8, armorMat); torso.position.y = 5.0;
+      const chestCore = makeSphere(1.15, 12, mats.radGlow, false);
+      chestCore.position.set(0, 5.1, 1.35);
+
+      // Spiked Pauldrons (Shoulders)
+      const shL = makeSphere(1.45, 10, fleshMat); shL.position.set(-2.8, 6.7, 0);
+      const shR = makeSphere(1.45, 10, fleshMat); shR.position.set(2.8, 6.7, 0);
+      const spL = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.3, 6), spikeMat);
+      spL.position.set(-3.3, 8.2, 0); spL.rotation.z = 0.45;
+      const spR = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.3, 6), spikeMat);
+      spR.position.set(3.3, 8.2, 0); spR.rotation.z = -0.45;
+
+      // Articulated Massive Arms & Glowing Knuckles
+      const armLPivot = new THREE.Group();
+      armLPivot.position.set(-3.0, 6.3, 0);
+      const armL = makeBox(1.25, 3.8, 1.3, fleshMat); armL.position.set(0, -1.7, 0.4); armL.rotation.x = -0.35;
+      const fistL = makeSphere(0.95, 8, spikeMat, false); fistL.position.set(0, -3.5, 1.15);
+      armLPivot.add(armL, fistL);
+
+      const armRPivot = new THREE.Group();
+      armRPivot.position.set(3.0, 6.3, 0);
+      const armR = makeBox(1.25, 3.8, 1.3, fleshMat); armR.position.set(0, -1.7, 0.4); armR.rotation.x = -0.35;
+      const fistR = makeSphere(0.95, 8, spikeMat, false); fistR.position.set(0, -3.5, 1.15);
+      armRPivot.add(armR, fistR);
+
+      // Horned Head + Blazing Red Eyes
+      const head = makeBox(2.2, 2.1, 2.1, fleshMat); head.position.y = 8.15;
+      const eyeL = makeBox(0.55, 0.32, 0.25, eyeMat, false, false); eyeL.position.set(-0.52, 8.3, 1.05);
+      const eyeR = makeBox(0.55, 0.32, 0.25, eyeMat, false, false); eyeR.position.set(0.52, 8.3, 1.05);
+      const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.9, 6), mats.gold);
+      hornL.position.set(-0.95, 9.75, 0.2); hornL.rotation.z = 0.35;
+      const hornR = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.9, 6), mats.gold);
+      hornR.position.set(0.95, 9.75, 0.2); hornR.rotation.z = -0.35;
+
+      // Rotating Radioactive Halo Ring Behind Back
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.28, 10, 24), spikeMat);
+      halo.position.set(0, 6.4, -1.75);
+
+      // Boss Aura Light
+      const light = new THREE.PointLight(0xa3e635, 3.2, 46);
+      light.position.set(0, 6.5, 1.5);
+
+      g.add(legL, legR, torso, chestCore, shL, shR, spL, spR, armLPivot, armRPivot, head, eyeL, eyeR, hornL, hornR, halo, light);
+      g.userData.legL = legL;
+      g.userData.legR = legR;
+      g.userData.armL = armLPivot;
+      g.userData.armR = armRPivot;
+      g.userData.halo = halo;
+      g.userData.chestCore = chestCore;
+      g.userData.light = light;
+      return g;
+    }
 
     if (type === 'cityCore' || type === 'labCore') {
       const isLab = type === 'labCore';

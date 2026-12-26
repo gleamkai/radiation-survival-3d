@@ -115,6 +115,15 @@ const SoundFX = (() => {
       setTimeout(() => playTone(523, 659, 0.12, 'triangle', 0.14), 90);
       setTimeout(() => playTone(659, 784, 0.18, 'sine', 0.16), 190);
     },
+    bossRoar() {
+      playTone(120, 48, 0.65, 'sawtooth', 0.24);
+      playNoise(0.55, 420, 0.22);
+      setTimeout(() => playTone(95, 38, 0.45, 'square', 0.16), 180);
+    },
+    bossSlam() {
+      playNoise(0.38, 280, 0.28);
+      playTone(110, 28, 0.42, 'sawtooth', 0.26);
+    },
     hit() {
       playTone(180, 65, 0.09, 'square', 0.12);
     },

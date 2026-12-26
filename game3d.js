@@ -31,11 +31,18 @@
   const suitText = document.getElementById('suit-text');
   const missionCityEl = document.getElementById('mission-city');
   const missionLabEl = document.getElementById('mission-lab');
+  const missionBossEl = document.getElementById('mission-boss');
   const currentZoneEl = document.getElementById('current-zone');
   const radSpreadInfoEl = document.getElementById('rad-spread-info');
   const buffBarEl = document.getElementById('buff-bar');
 
-  // 2P / Online HUD Elements
+  // Boss & 2P / Online HUD Elements
+  const bossHudEl = document.getElementById('boss-hud');
+  const bossPhaseBadgeEl = document.getElementById('boss-phase-badge');
+  const bossHpBarEl = document.getElementById('boss-hp-bar');
+  const bossHpTextEl = document.getElementById('boss-hp-text');
+  const btnFullscreen = document.getElementById('btn-fullscreen');
+  const btnFullscreenTitle = document.getElementById('btn-fullscreen-title');
   const roomBadgeEl = document.getElementById('room-badge');
   const roomCodeDisplayEl = document.getElementById('room-code-display');
   const roomStatusTextEl = document.getElementById('room-status-text');
@@ -330,6 +337,7 @@
 
     const cityCore = enemies.find((e) => e.id === 'cityCore');
     const labCore = enemies.find((e) => e.id === 'labCore');
+    const boss = enemies.find((e) => e.id === 'titanBoss');
 
     const ok = SaveSystem.save({
       diff: selectedDiff,
@@ -348,6 +356,8 @@
       cityCoreHp: cityCore ? cityCore.hp : 0,
       labCoreAlive: !!labCore,
       labCoreHp: labCore ? labCore.hp : 0,
+      bossAlive: !!boss,
+      bossHp: boss ? boss.hp : 0,
     });
     if (ok) {
       refreshTitleSaveUI();
@@ -493,6 +503,12 @@
       const hp = saveData && saveData.labCoreHp > 0 ? saveData.labCoreHp : Math.round(450 * d.enemyHp);
       addCoreEnemy('labCore', '핵 실험실 원자로', ZONES.nuclearLab.corePos.x, ZONES.nuclearLab.corePos.y, 42, Math.round(450 * d.enemyHp), Math.round(20 * d.enemyDmg), hp);
     }
+    // Spawn Giant 3D Boss (최종 보스: 방사능 거신) in the central Radiation Zone!
+    if (!saveData || saveData.bossAlive !== false) {
+      const maxBossHp = Math.round(1150 * d.enemyHp);
+      const hp = saveData && saveData.bossHp > 0 ? saveData.bossHp : maxBossHp;
+      addTitanBoss(1300, 1270, maxBossHp, Math.round(22 * d.enemyDmg), hp);
+    }
 
     // Spawn 3D Berry Bushes
     for (let i = 0; i < 24; i++) {
@@ -618,6 +634,45 @@
     });
   }
 
+  function addTitanBoss(x, y, maxHp, dmg, currentHp = null) {
+    const mesh = Models3D.createEnemy3D('boss');
+    mesh.position.set(mapTo3DX(x), 0, mapTo3DZ(y));
+    entityGroup.add(mesh);
+    enemies.push({
+      uid: nextEnemyUid++,
+      id: 'titanBoss',
+      type: 'boss',
+      name: '👑 방사능 거신',
+      x,
+      y,
+      homeX: x,
+      homeY: y,
+      r: 42,
+      hp: currentHp !== null ? currentHp : maxHp,
+      maxHp,
+      speed: 102,
+      dmg,
+      aggro: 520,
+      hex: 0xa3e635,
+      isBoss: true,
+      enraged: currentHp !== null ? currentHp <= maxHp * 0.5 : false,
+      skillTimer: 2.4,
+      skillCycle: 0,
+      chargeTimer: 0,
+      chargeVx: 0,
+      chargeVy: 0,
+      slamAnim: 0,
+      hitFlash: 0,
+      vx: 0,
+      vy: 0,
+      facing: 0,
+      walkCycle: 0,
+      wanderAngle: 0,
+      wanderTimer: 2,
+      mesh,
+    });
+  }
+
   function spawnPickup(x, y, kind, food) {
     const mesh = Models3D.createPickup3D(kind, food);
     mesh.position.set(mapTo3DX(x), 1.15, mapTo3DZ(y));
@@ -726,6 +781,13 @@
       return id === 'cityCore' ? guestStateSnapshot.cityAlive : guestStateSnapshot.labAlive;
     }
     return enemies.some((e) => e.id === id && e.hp > 0);
+  }
+
+  function getBossAlive() {
+    if (netRole === 'guest' && guestStateSnapshot) {
+      return !!guestStateSnapshot.bossAlive;
+    }
+    return enemies.some((e) => e.id === 'titanBoss' && e.hp > 0);
   }
 
   // ==================== PLAYER ACTIONS & CRAFTING ====================
@@ -1301,14 +1363,29 @@
     if (e.hp <= 0) return;
     e.hp -= dmg;
     e.hitFlash = 0.14;
-    if (!e.isCore) {
+    if (!e.isCore && !e.isBoss) {
       e.vx += kx;
       e.vy += ky;
+    } else if (e.isBoss) {
+      e.vx += kx * 0.18;
+      e.vy += ky * 0.18;
     }
     SoundFX.hit();
-    camShake = Math.max(camShake, e.isCore ? 0.65 : 0.35);
-    addFloatingText(e.x, e.y, e.isCore ? 11.5 : 4.2, `-${dmg}`, '#fef08a', 17);
-    spawnParticles3D(e.x, e.y, e.isCore ? 5.5 : 2.0, e.isCore ? 0xa3e635 : 0xf87171, 8, 10);
+    camShake = Math.max(camShake, e.isCore || e.isBoss ? 0.65 : 0.35);
+    addFloatingText(e.x, e.y, e.isBoss ? 11.8 : e.isCore ? 11.5 : 4.2, `-${dmg}`, '#fef08a', e.isBoss ? 19 : 17);
+    spawnParticles3D(e.x, e.y, e.isBoss ? 5.5 : e.isCore ? 5.5 : 2.0, e.isCore || e.isBoss ? 0xa3e635 : 0xf87171, 8, 10);
+
+    // Boss Phase 2 Enrage at 50% HP!
+    if (e.isBoss && !e.enraged && e.hp > 0 && e.hp <= e.maxHp * 0.5) {
+      e.enraged = true;
+      SoundFX.bossRoar();
+      camShake = 1.6;
+      if (e.mesh && e.mesh.userData.light) e.mesh.userData.light.color.setHex(0xef4444);
+      spawnParticles3D(e.x, e.y, 6.0, 0xef4444, 34, 20);
+      showToast('🔥 최종 보스 「방사능 거신」이 광폭화(2페이즈) 했습니다!! 슬라임을 소환합니다!', 'warn');
+      spawnEnemyType('slime');
+      spawnEnemyType('slime');
+    }
 
     if (e.hp <= 0) onEnemyKilled(e);
   }
@@ -1316,6 +1393,29 @@
   function onEnemyKilled(e) {
     stats.kills++;
     entityGroup.remove(e.mesh);
+    if (e.isBoss) {
+      SoundFX.coreDestroy();
+      SoundFX.bossRoar();
+      camShake = 2.0;
+      spawnParticles3D(e.x, e.y, 5.5, 0xfacc15, 50, 26);
+      spawnParticles3D(e.x, e.y, 6.5, 0xa3e635, 45, 24);
+      showToast('👑 최종 보스 「방사능 거신」을 쓰러뜨렸습니다!!', 'good');
+
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI * 2 * i) / 6;
+        spawnPickup(e.x + Math.cos(a) * 45, e.y + Math.sin(a) * 45, 'scrap', null);
+      }
+      spawnPickup(e.x + 30, e.y, 'food', 'beef');
+      spawnPickup(e.x - 30, e.y, 'food', 'octopus');
+
+      enemies = enemies.filter((en) => en.hp > 0);
+      if (!getCoreAlive('cityCore') && !getCoreAlive('labCore') && !getBossAlive()) {
+        triggerEnd(true);
+      } else {
+        saveGame(false);
+      }
+      return;
+    }
     if (e.isCore) {
       stats.coresDestroyed++;
       SoundFX.coreDestroy();
@@ -1332,7 +1432,7 @@
       spawnPickup(e.x - 28, e.y + 28, 'food', 'octopus');
 
       enemies = enemies.filter((en) => en.hp > 0);
-      if (!getCoreAlive('cityCore') && !getCoreAlive('labCore')) {
+      if (!getCoreAlive('cityCore') && !getCoreAlive('labCore') && !getBossAlive()) {
         triggerEnd(true);
       } else {
         saveGame(false);
@@ -1411,7 +1511,7 @@
       document.getElementById('end-emoji').textContent = '🏆';
       document.getElementById('end-title').textContent = '3D 방사능 섬을 구했습니다!';
       document.getElementById('end-desc').textContent =
-        '폐도시의 방사능 오염원과 핵 실험실 원자로를 모두 파괴했습니다! 섬에 다시 맑은 하늘이 돌아옵니다.';
+        '폐도시 오염원, 핵 실험실 원자로, 그리고 최종 보스 「방사능 거신」까지 모두 쓰러뜨렸습니다! 섬에 맑은 하늘이 돌아옵니다.';
     } else {
       SoundFX.gameOver();
       document.getElementById('end-emoji').textContent = '💀';
@@ -1849,6 +1949,7 @@
       weaponLevels: player.weaponLevels,
       cityAlive: getCoreAlive('cityCore'),
       labAlive: getCoreAlive('labCore'),
+      bossAlive: getBossAlive(),
       p1: {
         x: player.x, y: player.y, zHeight: player.zHeight, angle: player.angle,
         hp: player.hp, hunger: player.hunger, rad: player.rad, hazmat: player.hazmat,
@@ -1862,7 +1963,7 @@
         downed: player2.downed, reviveProgress: player2.reviveProgress,
       } : null,
       enemies: enemies.map((e) => ({
-        uid: e.uid, id: e.id, type: e.type, name: e.name, isCore: !!e.isCore,
+        uid: e.uid, id: e.id, type: e.type, name: e.name, isCore: !!e.isCore, isBoss: !!e.isBoss, enraged: !!e.enraged,
         x: Math.round(e.x), y: Math.round(e.y), hp: Math.round(e.hp), maxHp: e.maxHp, facing: e.facing || 0,
       })),
       projectiles: projectiles.map((pr) => ({
@@ -2128,6 +2229,119 @@
         continue;
       }
 
+      // Giant 3D Boss AI (3 Patterns: Ground Slam Shockwave, Plasma Barrage, Titan Charge!)
+      if (e.isBoss) {
+        if (e.mesh.userData.halo) e.mesh.userData.halo.rotation.z += dt * (e.enraged ? 3.5 : 1.8);
+        if (e.mesh.userData.chestCore) e.mesh.userData.chestCore.scale.setScalar(1 + Math.sin(gameTime * 6) * 0.14);
+
+        if (Math.hypot(e.vx, e.vy) > 4) {
+          tryMoveEntity(e, e.vx * dt, e.vy * dt, true);
+          e.vx *= Math.pow(0.05, dt);
+          e.vy *= Math.pow(0.05, dt);
+        }
+
+        const targetInBase = targetP ? Math.hypot(targetP.x - ZONES.base.x, targetP.y - ZONES.base.y) <= ZONES.base.r : true;
+        if (targetP && distToTarget < e.aggro && !targetInBase) {
+          const a = Math.atan2(targetP.y - e.y, targetP.x - e.x);
+          if (e.chargeTimer > 0) {
+            e.chargeTimer -= dt;
+            tryMoveEntity(e, e.chargeVx * dt, e.chargeVy * dt, true);
+            if (Math.random() < 0.7) {
+              spawnParticles3D(e.x, e.y, 2.5, e.enraged ? 0xef4444 : 0xa3e635, 2, 7);
+            }
+          } else {
+            e.facing = a;
+            const moveSpd = e.speed * (e.enraged ? 1.32 : 1.0);
+            tryMoveEntity(e, Math.cos(a) * moveSpd * dt, Math.sin(a) * moveSpd * dt, true);
+            e.walkCycle += dt * (e.enraged ? 8 : 5.5);
+          }
+
+          if (distToTarget < targetP.r + e.r + 6 && targetP.zHeight < 3.0) {
+            hurtActor(targetP, e.dmg, '최종 보스 「방사능 거신」의 공격에 쓰러졌습니다.');
+          }
+
+          // Boss Special Skills
+          e.skillTimer -= dt;
+          if (e.skillTimer <= 0 && e.chargeTimer <= 0) {
+            e.skillTimer = e.enraged ? 2.25 : 3.2;
+            const pattern = e.skillCycle % 3;
+            e.skillCycle++;
+
+            if (pattern === 0) {
+              // Pattern 1: Ground Slam Shockwave (Jump with Space to dodge!)
+              e.slamAnim = 0.45;
+              SoundFX.bossSlam();
+              camShake = Math.max(camShake, 1.25);
+              const blastR = e.enraged ? 235 : 195;
+              const ringGeo = new THREE.RingGeometry(blastR * SCALE_3D * 0.75, blastR * SCALE_3D, 32);
+              ringGeo.rotateX(-Math.PI / 2);
+              const ringMesh = new THREE.Mesh(
+                ringGeo,
+                new THREE.MeshBasicMaterial({
+                  color: e.enraged ? 0xef4444 : 0xa3e635,
+                  transparent: true,
+                  opacity: 0.9,
+                  side: THREE.DoubleSide,
+                })
+              );
+              ringMesh.position.set(mapTo3DX(e.x), 0.35, mapTo3DZ(e.y));
+              entityGroup.add(ringMesh);
+              swingEffects3D.push({ mesh: ringMesh, life: 0.42, maxLife: 0.42, expand: 1.35 });
+              spawnParticles3D(e.x, e.y, 1.5, e.enraged ? 0xef4444 : 0xa3e635, 22, 18);
+
+              for (const p of activePlayers) {
+                if (Math.hypot(p.x - e.x, p.y - e.y) <= blastR && p.zHeight < 1.3) {
+                  hurtActor(p, Math.round(e.dmg * 1.15), '방사능 거신의 대지 강타 충격파에 맞았습니다! (Space 점프로 회피!)');
+                }
+              }
+            } else if (pattern === 1) {
+              // Pattern 2: Radioactive Plasma Barrage
+              SoundFX.bossRoar();
+              const count = e.enraged ? 9 : 5;
+              const spread = e.enraged ? Math.PI * 1.5 : 1.15;
+              for (let k = 0; k < count; k++) {
+                const off = count === 1 ? 0 : (k / (count - 1) - 0.5) * spread;
+                const oa = a + off;
+                spawnEnemyOrb(e.x + Math.cos(oa) * (e.r + 8), e.y + Math.sin(oa) * (e.r + 8), oa, e.enraged ? 285 : 240, e.dmg, e.enraged ? 0xef4444 : 0xa3e635);
+              }
+            } else {
+              // Pattern 3: Titan Charge!
+              SoundFX.bossRoar();
+              e.facing = a;
+              const cSpd = e.enraged ? 390 : 320;
+              e.chargeVx = Math.cos(a) * cSpd;
+              e.chargeVy = Math.sin(a) * cSpd;
+              e.chargeTimer = 0.62;
+              addFloatingText(e.x, e.y, 12.2, '⚡ 거신 돌진!', '#f87171', 18);
+            }
+          }
+        } else {
+          // Patrol inside Radiation Zone
+          e.wanderTimer -= dt;
+          if (e.wanderTimer <= 0) {
+            e.wanderTimer = 2.2 + Math.random() * 2.0;
+            const dHome = Math.hypot(e.homeX - e.x, e.homeY - e.y);
+            e.wanderAngle = dHome > 180 ? Math.atan2(e.homeY - e.y, e.homeX - e.x) : Math.random() * Math.PI * 2;
+          }
+          e.facing = e.wanderAngle;
+          tryMoveEntity(e, Math.cos(e.wanderAngle) * e.speed * 0.35 * dt, Math.sin(e.wanderAngle) * e.speed * 0.35 * dt, true);
+          e.walkCycle += dt * 3;
+        }
+
+        // Boss 3D Animation
+        if (e.slamAnim > 0) e.slamAnim = Math.max(0, e.slamAnim - dt);
+        const stomp = Math.sin(e.walkCycle) * 0.5;
+        if (e.mesh.userData.legL) e.mesh.userData.legL.rotation.x = stomp;
+        if (e.mesh.userData.legR) e.mesh.userData.legR.rotation.x = -stomp;
+        if (e.mesh.userData.armL) e.mesh.userData.armL.rotation.x = e.slamAnim > 0 ? -1.8 : -stomp * 0.7;
+        if (e.mesh.userData.armR) e.mesh.userData.armR.rotation.x = e.slamAnim > 0 ? -1.8 : stomp * 0.7;
+
+        const jumpLift = e.slamAnim > 0 ? Math.sin((e.slamAnim / 0.45) * Math.PI) * 3.2 : Math.abs(stomp) * 0.4;
+        e.mesh.position.set(mapTo3DX(e.x), jumpLift, mapTo3DZ(e.y));
+        e.mesh.rotation.y = Math.PI / 2 - e.facing;
+        continue;
+      }
+
       if (Math.hypot(e.vx, e.vy) > 4) {
         tryMoveEntity(e, e.vx * dt, e.vy * dt, true);
         e.vx *= Math.pow(0.05, dt);
@@ -2203,6 +2417,119 @@
         else spawnParticles3D(pr.x, pr.y, 2.0, pr.friendly ? 0xfde047 : pr.hex || 0xa3e635, 5, 7);
         entityGroup.remove(pr.mesh);
         projectiles.splice(i, 1);
+        continue;
+      }
+
+      // Giant 3D Boss AI (3 Patterns: Ground Slam Shockwave, Plasma Barrage, Titan Charge!)
+      if (e.isBoss) {
+        if (e.mesh.userData.halo) e.mesh.userData.halo.rotation.z += dt * (e.enraged ? 3.5 : 1.8);
+        if (e.mesh.userData.chestCore) e.mesh.userData.chestCore.scale.setScalar(1 + Math.sin(gameTime * 6) * 0.14);
+
+        if (Math.hypot(e.vx, e.vy) > 4) {
+          tryMoveEntity(e, e.vx * dt, e.vy * dt, true);
+          e.vx *= Math.pow(0.05, dt);
+          e.vy *= Math.pow(0.05, dt);
+        }
+
+        const targetInBase = targetP ? Math.hypot(targetP.x - ZONES.base.x, targetP.y - ZONES.base.y) <= ZONES.base.r : true;
+        if (targetP && distToTarget < e.aggro && !targetInBase) {
+          const a = Math.atan2(targetP.y - e.y, targetP.x - e.x);
+          if (e.chargeTimer > 0) {
+            e.chargeTimer -= dt;
+            tryMoveEntity(e, e.chargeVx * dt, e.chargeVy * dt, true);
+            if (Math.random() < 0.7) {
+              spawnParticles3D(e.x, e.y, 2.5, e.enraged ? 0xef4444 : 0xa3e635, 2, 7);
+            }
+          } else {
+            e.facing = a;
+            const moveSpd = e.speed * (e.enraged ? 1.32 : 1.0);
+            tryMoveEntity(e, Math.cos(a) * moveSpd * dt, Math.sin(a) * moveSpd * dt, true);
+            e.walkCycle += dt * (e.enraged ? 8 : 5.5);
+          }
+
+          if (distToTarget < targetP.r + e.r + 6 && targetP.zHeight < 3.0) {
+            hurtActor(targetP, e.dmg, '최종 보스 「방사능 거신」의 공격에 쓰러졌습니다.');
+          }
+
+          // Boss Special Skills
+          e.skillTimer -= dt;
+          if (e.skillTimer <= 0 && e.chargeTimer <= 0) {
+            e.skillTimer = e.enraged ? 2.25 : 3.2;
+            const pattern = e.skillCycle % 3;
+            e.skillCycle++;
+
+            if (pattern === 0) {
+              // Pattern 1: Ground Slam Shockwave (Jump with Space to dodge!)
+              e.slamAnim = 0.45;
+              SoundFX.bossSlam();
+              camShake = Math.max(camShake, 1.25);
+              const blastR = e.enraged ? 235 : 195;
+              const ringGeo = new THREE.RingGeometry(blastR * SCALE_3D * 0.75, blastR * SCALE_3D, 32);
+              ringGeo.rotateX(-Math.PI / 2);
+              const ringMesh = new THREE.Mesh(
+                ringGeo,
+                new THREE.MeshBasicMaterial({
+                  color: e.enraged ? 0xef4444 : 0xa3e635,
+                  transparent: true,
+                  opacity: 0.9,
+                  side: THREE.DoubleSide,
+                })
+              );
+              ringMesh.position.set(mapTo3DX(e.x), 0.35, mapTo3DZ(e.y));
+              entityGroup.add(ringMesh);
+              swingEffects3D.push({ mesh: ringMesh, life: 0.42, maxLife: 0.42, expand: 1.35 });
+              spawnParticles3D(e.x, e.y, 1.5, e.enraged ? 0xef4444 : 0xa3e635, 22, 18);
+
+              for (const p of activePlayers) {
+                if (Math.hypot(p.x - e.x, p.y - e.y) <= blastR && p.zHeight < 1.3) {
+                  hurtActor(p, Math.round(e.dmg * 1.15), '방사능 거신의 대지 강타 충격파에 맞았습니다! (Space 점프로 회피!)');
+                }
+              }
+            } else if (pattern === 1) {
+              // Pattern 2: Radioactive Plasma Barrage
+              SoundFX.bossRoar();
+              const count = e.enraged ? 9 : 5;
+              const spread = e.enraged ? Math.PI * 1.5 : 1.15;
+              for (let k = 0; k < count; k++) {
+                const off = count === 1 ? 0 : (k / (count - 1) - 0.5) * spread;
+                const oa = a + off;
+                spawnEnemyOrb(e.x + Math.cos(oa) * (e.r + 8), e.y + Math.sin(oa) * (e.r + 8), oa, e.enraged ? 285 : 240, e.dmg, e.enraged ? 0xef4444 : 0xa3e635);
+              }
+            } else {
+              // Pattern 3: Titan Charge!
+              SoundFX.bossRoar();
+              e.facing = a;
+              const cSpd = e.enraged ? 390 : 320;
+              e.chargeVx = Math.cos(a) * cSpd;
+              e.chargeVy = Math.sin(a) * cSpd;
+              e.chargeTimer = 0.62;
+              addFloatingText(e.x, e.y, 12.2, '⚡ 거신 돌진!', '#f87171', 18);
+            }
+          }
+        } else {
+          // Patrol inside Radiation Zone
+          e.wanderTimer -= dt;
+          if (e.wanderTimer <= 0) {
+            e.wanderTimer = 2.2 + Math.random() * 2.0;
+            const dHome = Math.hypot(e.homeX - e.x, e.homeY - e.y);
+            e.wanderAngle = dHome > 180 ? Math.atan2(e.homeY - e.y, e.homeX - e.x) : Math.random() * Math.PI * 2;
+          }
+          e.facing = e.wanderAngle;
+          tryMoveEntity(e, Math.cos(e.wanderAngle) * e.speed * 0.35 * dt, Math.sin(e.wanderAngle) * e.speed * 0.35 * dt, true);
+          e.walkCycle += dt * 3;
+        }
+
+        // Boss 3D Animation
+        if (e.slamAnim > 0) e.slamAnim = Math.max(0, e.slamAnim - dt);
+        const stomp = Math.sin(e.walkCycle) * 0.5;
+        if (e.mesh.userData.legL) e.mesh.userData.legL.rotation.x = stomp;
+        if (e.mesh.userData.legR) e.mesh.userData.legR.rotation.x = -stomp;
+        if (e.mesh.userData.armL) e.mesh.userData.armL.rotation.x = e.slamAnim > 0 ? -1.8 : -stomp * 0.7;
+        if (e.mesh.userData.armR) e.mesh.userData.armR.rotation.x = e.slamAnim > 0 ? -1.8 : stomp * 0.7;
+
+        const jumpLift = e.slamAnim > 0 ? Math.sin((e.slamAnim / 0.45) * Math.PI) * 3.2 : Math.abs(stomp) * 0.4;
+        e.mesh.position.set(mapTo3DX(e.x), jumpLift, mapTo3DZ(e.y));
+        e.mesh.rotation.y = Math.PI / 2 - e.facing;
         continue;
       }
 
@@ -2358,6 +2685,17 @@
 
     // Enemy & Boss Core HP bars
     for (const e of enemies) {
+      if (e.isBoss) {
+        if (Math.hypot(e.x - local.x, e.y - local.y) > 720) continue;
+        const sp = projectToScreen(mapTo3DX(e.x), 11.6, mapTo3DZ(e.y));
+        if (!sp) continue;
+        octx.font = '800 15px "Malgun Gothic", sans-serif';
+        octx.fillStyle = '#0f172a';
+        octx.fillText(e.enraged ? '🔥 👑 방사능 거신' : '👑 방사능 거신', sp.x + 1.5, sp.y + 1.5);
+        octx.fillStyle = e.enraged ? '#f87171' : '#fef08a';
+        octx.fillText(e.enraged ? '🔥 👑 방사능 거신' : '👑 방사능 거신', sp.x, sp.y);
+        continue;
+      }
       if (!e.isCore && e.hp >= e.maxHp) continue;
       if (Math.hypot(e.x - local.x, e.y - local.y) > 680) continue;
       const sp = projectToScreen(mapTo3DX(e.x), e.isCore ? 12.2 : 4.6, mapTo3DZ(e.y));
@@ -2423,10 +2761,25 @@
 
     const cityAlive = getCoreAlive('cityCore');
     const labAlive = getCoreAlive('labCore');
+    const bossAlive = getBossAlive();
     missionCityEl.textContent = cityAlive ? '⬜ 폐도시 방사능 오염원 파괴' : '✅ 폐도시 방사능 오염원 정화 완료!';
     missionCityEl.classList.toggle('done', !cityAlive);
     missionLabEl.textContent = labAlive ? '⬜ 핵 실험실 원자로 파괴' : '✅ 핵 실험실 원자로 정화 완료!';
     missionLabEl.classList.toggle('done', !labAlive);
+    missionBossEl.textContent = bossAlive ? '⬜ 👑 최종 보스 「방사능 거신」 처치' : '✅ 👑 최종 보스 「방사능 거신」 처치 완료!';
+    missionBossEl.classList.toggle('done', !bossAlive);
+
+    // Boss HP Bar HUD (visible when near Boss or Boss is damaged!)
+    const bossEnt = enemies.find((e) => e.type === 'boss');
+    if (bossEnt && (bossEnt.hp < bossEnt.maxHp || Math.hypot(bossEnt.x - local.x, bossEnt.y - local.y) < 620)) {
+      bossHudEl.classList.remove('hidden');
+      bossHudEl.classList.toggle('enraged', !!bossEnt.enraged);
+      bossPhaseBadgeEl.textContent = bossEnt.enraged ? '🔥 2페이즈 광폭화' : '1페이즈';
+      bossHpBarEl.style.width = `${Math.max(0, (bossEnt.hp / bossEnt.maxHp) * 100)}%`;
+      bossHpTextEl.textContent = `${Math.ceil(bossEnt.hp)} / ${bossEnt.maxHp}`;
+    } else {
+      bossHudEl.classList.add('hidden');
+    }
 
     currentZoneEl.textContent = getZoneAt(local.x, local.y);
     radSpreadInfoEl.textContent = `☢️ 방사능 확산도: ${Math.round(radSpread * 100)}%`;
@@ -2569,6 +2922,18 @@
       targetCtx.beginPath();
       targetCtx.arc(ZONES.nuclearLab.corePos.x, ZONES.nuclearLab.corePos.y, 60, 0, Math.PI * 2);
       targetCtx.fill();
+    }
+
+    // Giant Boss Marker on Minimap!
+    const bossMapEnt = enemies.find((e) => e.type === 'boss');
+    if (bossMapEnt) {
+      targetCtx.fillStyle = bossMapEnt.enraged ? '#ef4444' : '#a855f7';
+      targetCtx.strokeStyle = '#fef08a';
+      targetCtx.lineWidth = 28;
+      targetCtx.beginPath();
+      targetCtx.arc(bossMapEnt.x, bossMapEnt.y, 76, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.stroke();
     }
 
     targetCtx.textAlign = 'center';
@@ -3244,6 +3609,37 @@
   }
 
   document.getElementById('btn-cam').addEventListener('click', toggleCameraMode);
+
+  // Fullscreen Mode Toggle (PC & Mobile Android)
+  function isFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+  function updateFullscreenButtons() {
+    const fs = isFullscreen();
+    if (btnFullscreen) btnFullscreen.textContent = fs ? '🗗' : '⛶';
+    if (btnFullscreenTitle) btnFullscreenTitle.textContent = fs ? '🗗 전체화면 종료' : '⛶ 전체화면';
+    resize();
+  }
+  function toggleFullscreen() {
+    const el = document.documentElement;
+    if (!isFullscreen()) {
+      const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+      if (req) {
+        Promise.resolve(req.call(el)).catch(() => {
+          showToast('🖥️ 이 브라우저에서는 F11 키로 전체화면을 켜주세요.', 'warn');
+        });
+      } else {
+        showToast('📱 아이폰 사파리에서는 공유 → "홈 화면에 추가"로 전체화면 실행이 가능해요!', 'warn');
+      }
+    } else {
+      const ex = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+      if (ex) Promise.resolve(ex.call(document)).catch(() => {});
+    }
+  }
+  if (btnFullscreen) btnFullscreen.addEventListener('click', toggleFullscreen);
+  if (btnFullscreenTitle) btnFullscreenTitle.addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', updateFullscreenButtons);
+  document.addEventListener('webkitfullscreenchange', updateFullscreenButtons);
   document.getElementById('minimap-box').addEventListener('click', toggleBigMap);
   document.getElementById('btn-map').addEventListener('click', toggleBigMap);
   document.getElementById('btn-close-map').addEventListener('click', toggleBigMap);

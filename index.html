@@ -50,6 +50,7 @@
           <div class="panel-title">🎯 3D 생존 목표</div>
           <div id="mission-city" class="mission-item">⬜ 폐도시 방사능 오염원 파괴</div>
           <div id="mission-lab" class="mission-item">⬜ 핵 실험실 원자로 파괴</div>
+          <div id="mission-boss" class="mission-item">⬜ 👑 최종 보스 「방사능 거신」 처치</div>
           <div class="zone-indicator">현재 위치: <strong id="current-zone">안전 기지 (집)</strong></div>
           <div id="rad-spread-info" class="spread-info">☢️ 방사능 확산도: 0%</div>
         </div>
@@ -57,8 +58,18 @@
         <div id="buff-bar" class="buff-bar"></div>
       </div>
 
-      <!-- Top Center: 2P Partner Status & Online Room Badge -->
+      <!-- Top Center: Boss HP Bar, 2P Partner Status & Online Room Badge -->
       <div class="hud-top-center">
+        <div id="boss-hud" class="boss-hud hidden">
+          <div class="boss-hud-header">
+            <span class="boss-title">👑 최종 보스 · 방사능 거신</span>
+            <span id="boss-phase-badge" class="boss-phase">1페이즈</span>
+          </div>
+          <div class="boss-bar-bg">
+            <div id="boss-hp-bar" class="boss-bar-fill"></div>
+            <span id="boss-hp-text" class="boss-hp-text">1200 / 1200</span>
+          </div>
+        </div>
         <div id="room-badge" class="room-badge hidden">🌐 온라인 방 코드: <strong id="room-code-display">----</strong> <span id="room-status-text">(대기중)</span></div>
         <div id="p2-hud" class="p2-panel hidden">
           <div class="p2-header">
@@ -85,6 +96,7 @@
           <div class="minimap-label">지도 (M)</div>
         </div>
         <div class="top-buttons">
+          <button id="btn-fullscreen" class="icon-btn" title="전체화면 켜기/끄기">⛶</button>
           <button id="btn-touch-toggle" class="icon-btn" title="모바일 터치패드 켜기/끄기">📱</button>
           <button id="btn-save-top" class="icon-btn" title="지금 저장하기 (이어서 플레이 가능)">💾</button>
           <button id="btn-craft-top" class="icon-btn" title="제작대 열기 (B)">🛠️</button>
@@ -236,6 +248,7 @@
               <li>🌊 <strong>3D 바다 &amp; 강</strong>: 나무 다리, 문어다리·열매 채집</li>
               <li>🏚️ <strong>폐도시 (북쪽)</strong>: 무너진 빌딩 &amp; 방사능 오염원 #1</li>
               <li>☢️ <strong>핵 실험실 (남동쪽)</strong>: 냉각탑 &amp; 핵 원자로 #2</li>
+              <li>👑 <strong>최종 보스 「방사능 거신」</strong>: 중앙 방사능 지역에 출현!</li>
             </ul>
           </div>
           <div class="preview-box">
@@ -285,6 +298,7 @@
 
         <div class="start-actions">
           <button id="btn-start" class="primary-btn">🎮 새 3D 게임 시작</button>
+          <button id="btn-fullscreen-title" class="secondary-btn">⛶ 전체화면</button>
           <button id="btn-clear-save" class="secondary-btn hidden" title="저장된 진행 기록 삭제">🗑️ 저장 삭제</button>
         </div>
       </div>
@@ -320,10 +334,11 @@
         </div>
         <canvas id="bigMapCanvas" width="440" height="520"></canvas>
         <div class="map-legend">
-          <span>🔵 내 위치</span>
+          <span>🔵 1P</span>
+          <span>🟠 2P</span>
           <span>🏠 안전 기지</span>
-          <span>☢️ 퍼지는 방사능</span>
-          <span>🎯 파괴 목표</span>
+          <span>👑 최종 보스</span>
+          <span>🎯 오염원</span>
         </div>
       </div>
     </div>
