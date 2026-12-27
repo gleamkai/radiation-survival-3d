@@ -614,11 +614,18 @@
       p2HudEl.classList.add('hidden');
     }
 
-    // Reset harvestable state on trees & barrels
+    // Reset harvestable & destructible state on trees & barrels
     for (const o of mapProps.obstacles) {
-      o.harvestLeft = o.type === 'tree' || o.type === 'deadTree' ? 3 : o.type === 'barrel' ? 2 : 0;
+      o.harvestLeft = o.type === 'tree' || o.type === 'deadTree' ? 2 : o.type === 'barrel' ? 2 : 0;
+      o.broken = false;
+      o.fallAnim = 0;
       o.regrowTimer = 0;
       o.shakeTimer = 0;
+      if (o.mesh) {
+        o.mesh.visible = true;
+        o.mesh.rotation.set(0, 0, 0);
+        o.mesh.scale.setScalar(1);
+      }
     }
 
     // Spawn 2 3D Boss Cores (respecting saved state!)
@@ -886,7 +893,7 @@
 
   function collidesObstacle(x, y, r) {
     for (const o of mapProps.obstacles) {
-      if (o.skippedOnMobile) continue;
+      if (o.skippedOnMobile || o.broken) continue;
       if (o.w && o.h) {
         const halfW = o.w / 2;
         const halfH = o.h / 2;
@@ -1135,9 +1142,50 @@
     equipHazmatForAll(wasWearing ? '🦺 방호복을 100%로 수리했습니다!' : '🦺 부품으로 방호복을 제작해 착용했습니다!');
   }
 
+  function hitDestructibleProp(o, fromX, fromY, hitPower = 1, bonusYield = 1) {
+    if (!o || o.skippedOnMobile || o.broken || o.harvestLeft <= 0) return;
+    o.harvestLeft -= hitPower;
+    o.shakeTimer = 0.22;
+    const isWood = o.type === 'tree' || o.type === 'deadTree';
+    SoundFX.chop();
+    spawnParticles3D(o.x, o.y, 2.2, isWood ? 0x92400e : 0x38bdf8, 8, 9);
+
+    if (o.harvestLeft <= 0) {
+      // Tree / Barrel SHATTERS & FALLS DOWN!
+      o.broken = true;
+      o.fallAnim = 0.35;
+      o.regrowTimer = 45;
+      SoundFX.hit();
+      spawnParticles3D(o.x, o.y, 2.8, isWood ? 0x92400e : 0x38bdf8, 14, 13);
+      if (o.type === 'tree') spawnParticles3D(o.x, o.y, 4.2, 0x22c55e, 14, 14);
+
+      const towardPlayer = Math.atan2(fromY - o.y, fromX - o.x);
+      if (isWood) {
+        const dropCount = 2 * bonusYield;
+        for (let k = 0; k < dropCount; k++) {
+          const spread = (k - (dropCount - 1) / 2) * 0.55 + (Math.random() - 0.5) * 0.2;
+          const px = o.x + Math.cos(towardPlayer + spread) * (24 + Math.random() * 14);
+          const py = o.y + Math.sin(towardPlayer + spread) * (24 + Math.random() * 14);
+          spawnPickup(px, py, 'wood', null);
+        }
+        addFloatingText(o.x, o.y, 4.6, `💥 나무 파괴! 🪵×${dropCount}`, '#fbbf24', 16);
+      } else {
+        const dropCount = bonusYield;
+        for (let k = 0; k < dropCount; k++) {
+          const spread = (k - (dropCount - 1) / 2) * 0.5;
+          spawnPickup(o.x + Math.cos(towardPlayer + spread) * 24, o.y + Math.sin(towardPlayer + spread) * 24, 'scrap', null);
+        }
+        addFloatingText(o.x, o.y, 3.8, `💥 드럼통 파괴! ⚙️×${dropCount}`, '#38bdf8', 15);
+      }
+      updateHud();
+    } else {
+      addFloatingText(o.x, o.y, 4.2, '🪓 딱!', '#fde68a', 14);
+    }
+  }
+
   function tryHarvestProps(actor, range, bonusYield = 1) {
     for (const o of mapProps.obstacles) {
-      if (o.skippedOnMobile) continue;
+      if (o.skippedOnMobile || o.broken) continue;
       if (o.type !== 'tree' && o.type !== 'deadTree' && o.type !== 'barrel') continue;
       if (o.harvestLeft <= 0) continue;
       const dist = Math.hypot(o.x - actor.x, o.y - actor.y);
@@ -1147,33 +1195,8 @@
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         if (Math.abs(diff) <= 1.35 || bonusYield > 1) {
-          o.harvestLeft--;
-          o.shakeTimer = 0.25;
-          if (o.harvestLeft <= 0) o.regrowTimer = 25;
-          SoundFX.chop();
-          const isWood = o.type === 'tree' || o.type === 'deadTree';
-          spawnParticles3D(o.x, o.y, 2.2, isWood ? 0x92400e : 0x38bdf8, 8, 9);
-          const towardPlayer = Math.atan2(actor.y - o.y, actor.x - o.x);
-          if (isWood) {
-            // Trees drop 2 physical 3D wood logs per hit (4 with Battle Axe/Hammer!)
-            const dropCount = 2 * bonusYield;
-            for (let k = 0; k < dropCount; k++) {
-              const spread = (k - (dropCount - 1) / 2) * 0.45 + (Math.random() - 0.5) * 0.2;
-              const px = o.x + Math.cos(towardPlayer + spread) * (34 + Math.random() * 14);
-              const py = o.y + Math.sin(towardPlayer + spread) * (34 + Math.random() * 14);
-              spawnPickup(px, py, 'wood', null);
-            }
-            addFloatingText(o.x, o.y, 4.4, `🪵 나무 ${dropCount}개 드롭!`, '#fbbf24', 15);
-          } else {
-            for (let k = 0; k < bonusYield; k++) {
-              const spread = (k - (bonusYield - 1) / 2) * 0.5;
-              const px = o.x + Math.cos(towardPlayer + spread) * 32;
-              const py = o.y + Math.sin(towardPlayer + spread) * 32;
-              spawnPickup(px, py, 'scrap', null);
-            }
-            addFloatingText(o.x, o.y, 3.6, `⚙️ 부품 ${bonusYield}개 드롭!`, '#38bdf8', 15);
-          }
-          updateHud();
+          // Battle Axe / Thunder Hammer breaks trees in 1 hit; fists/sword/spear in 2 hits!
+          hitDestructibleProp(o, actor.x, actor.y, bonusYield > 1 ? 2 : 1, bonusYield);
         }
       }
     }
@@ -1657,6 +1680,15 @@
         damageEnemy(e, Math.round(dmg * falloff), Math.cos(a) * 280, Math.sin(a) * 280);
       }
     }
+
+    // Rockets also blast apart nearby trees & barrels!
+    for (const o of mapProps.obstacles) {
+      if ((o.type === 'tree' || o.type === 'deadTree' || o.type === 'barrel') && !o.broken && !o.skippedOnMobile) {
+        if (Math.hypot(o.x - x, o.y - y) <= radius) {
+          hitDestructibleProp(o, x, y, 2, 1);
+        }
+      }
+    }
   }
 
   function damageEnemy(e, dmg, kx, ky) {
@@ -2115,7 +2147,7 @@
       let nearProp = null;
       let propDist = 140;
       for (const o of mapProps.obstacles) {
-        if ((o.type === 'tree' || o.type === 'deadTree' || o.type === 'barrel') && o.harvestLeft > 0) {
+        if ((o.type === 'tree' || o.type === 'deadTree' || o.type === 'barrel') && !o.broken && !o.skippedOnMobile && o.harvestLeft > 0) {
           const od = Math.hypot(o.x - actor.x, o.y - actor.y);
           if (od < propDist) {
             propDist = od;
@@ -2421,15 +2453,38 @@
       }
     }
 
-    // Update harvestable tree shake & regrow timers
+    // Update destructible tree falling, shaking & regrow animations
     for (const o of mapProps.obstacles) {
-      if (o.regrowTimer > 0) {
+      if (o.fallAnim > 0 && o.mesh) {
+        o.fallAnim = Math.max(0, o.fallAnim - dt);
+        const prog = 1 - o.fallAnim / 0.35; // 0 -> 1
+        o.mesh.rotation.z = prog * 1.45; // tip sideways as it falls!
+        o.mesh.scale.setScalar(Math.max(0.05, 1 - prog * 0.9));
+        if (o.fallAnim <= 0) {
+          o.mesh.visible = false;
+          o.mesh.rotation.set(0, 0, 0);
+          o.mesh.scale.setScalar(1);
+        }
+      } else if (o.broken && o.regrowTimer > 0) {
         o.regrowTimer -= dt;
-        if (o.regrowTimer <= 0) o.harvestLeft = o.type === 'barrel' ? 2 : 3;
-      }
-      if (o.shakeTimer > 0 && o.mesh) {
+        if (o.regrowTimer <= 0) {
+          // Only regrow if no player is standing right on top of the stump
+          const blocked = getAllPlayers().some((p) => Math.hypot(p.x - o.x, p.y - o.y) < (o.r || 24) + p.r + 12);
+          if (blocked) {
+            o.regrowTimer = 3;
+          } else {
+            o.broken = false;
+            o.harvestLeft = 2;
+            if (o.mesh) {
+              o.mesh.visible = true;
+              o.mesh.rotation.set(0, 0, 0);
+              o.mesh.scale.setScalar(1);
+            }
+          }
+        }
+      } else if (o.shakeTimer > 0 && o.mesh) {
         o.shakeTimer = Math.max(0, o.shakeTimer - dt);
-        o.mesh.rotation.z = o.shakeTimer > 0 ? Math.sin(o.shakeTimer * 48) * 0.14 : 0;
+        o.mesh.rotation.z = o.shakeTimer > 0 ? Math.sin(o.shakeTimer * 48) * 0.16 : 0;
       }
     }
 
@@ -2755,8 +2810,22 @@
       }
 
       if (pr.life <= 0 || collidesObstacle(pr.x, pr.y, pr.r * 0.7)) {
-        if (pr.isRocket) explodeRocket(pr.x, pr.y, pr.dmg, pr.blastRadius);
-        else spawnParticles3D(pr.x, pr.y, 2.0, pr.friendly ? 0xfde047 : pr.hex || 0xa3e635, 5, 7);
+        if (pr.isRocket) {
+          explodeRocket(pr.x, pr.y, pr.dmg, pr.blastRadius);
+        } else {
+          if (pr.friendly) {
+            // Friendly bullets/arrows/flames/lasers can also damage & break trees and barrels!
+            for (const o of mapProps.obstacles) {
+              if ((o.type === 'tree' || o.type === 'deadTree' || o.type === 'barrel') && !o.broken && !o.skippedOnMobile) {
+                if (Math.hypot(o.x - pr.x, o.y - pr.y) < (o.r || 20) + pr.r + 10) {
+                  hitDestructibleProp(o, pr.x - pr.vx * 0.05, pr.y - pr.vy * 0.05, 1, 1);
+                  break;
+                }
+              }
+            }
+          }
+          spawnParticles3D(pr.x, pr.y, 2.0, pr.friendly ? 0xfde047 : pr.hex || 0xa3e635, 5, 7);
+        }
         entityGroup.remove(pr.mesh);
         projectiles.splice(i, 1);
         continue;
