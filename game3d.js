@@ -3697,6 +3697,7 @@
       playMode = btn.dataset.mode;
       coopHintEl.classList.toggle('hidden', playMode !== 'coop');
       onlinePanelEl.classList.toggle('hidden', playMode !== 'online');
+      if (playMode === 'online' && OnlineNet.prewarm) OnlineNet.prewarm();
     });
   });
 
@@ -3747,16 +3748,19 @@
 
   // Online Host Room
   document.getElementById('btn-host-online').addEventListener('click', () => {
-    onlineStatusEl.textContent = '⏳ 온라인 방을 생성하는 중...';
+    onlineStatusEl.textContent = '⏳ 1/2 온라인 방을 생성하는 중...';
     playMode = 'online';
     netRole = 'host';
     OnlineNet.hostRoom({
+      onStatus(msg) {
+        onlineStatusEl.textContent = msg;
+      },
       onReady(code) {
         roomBadgeEl.classList.remove('hidden');
         roomCodeDisplayEl.textContent = code;
         roomStatusTextEl.textContent = '(친구 대기중...)';
         launchGame(null);
-        showToast(`🌐 온라인 방이 열렸습니다! 친구에게 코드 [ ${code} ] 를 알려주세요!`, 'good');
+        showToast(`🌐 방 [ ${code} ] 생성 완료! 위 "🔗 초대 링크"를 친구에게 보내면 바로 접속돼요!`, 'good');
       },
       onGuestJoin() {
         roomStatusTextEl.textContent = '(2P 연결됨 ✅)';
@@ -3804,22 +3808,25 @@
   });
 
   // Online Join Room
-  document.getElementById('btn-join-online').addEventListener('click', () => {
-    const code = inputRoomCodeEl.value.trim();
-    if (!code) {
+  function startJoinOnline(code) {
+    const clean = String(code || '').trim();
+    if (!clean) {
       onlineStatusEl.textContent = '⚠️ 호스트 친구가 알려준 4자리 방 코드를 입력해 주세요!';
       return;
     }
-    onlineStatusEl.textContent = `⏳ 방 [ ${code} ] 에 연결하는 중...`;
+    onlineStatusEl.textContent = `⏳ 1/3 방 [ ${clean} ] 찾는 중...`;
     playMode = 'online';
     netRole = 'guest';
-    OnlineNet.joinRoom(code, {
+    OnlineNet.joinRoom(clean, {
+      onStatus(msg) {
+        onlineStatusEl.textContent = msg;
+      },
       onConnected(joinedCode) {
         roomBadgeEl.classList.remove('hidden');
         roomCodeDisplayEl.textContent = joinedCode;
         roomStatusTextEl.textContent = '(호스트 연결됨 ✅)';
         launchGame(null);
-        showToast(`🌐 방 [ ${joinedCode} ] 에 2P로 참가했습니다!`, 'good');
+        showToast(`🌐 방 [ ${joinedCode} ] 에 2P로 빠르게 참가했습니다!`, 'good');
       },
       onData(msg) {
         if (msg.type === 'state') {
@@ -3838,7 +3845,48 @@
         netRole = null;
       },
     });
+  }
+
+  document.getElementById('btn-join-online').addEventListener('click', () => {
+    startJoinOnline(inputRoomCodeEl.value);
   });
+  inputRoomCodeEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') startJoinOnline(inputRoomCodeEl.value);
+  });
+
+  // 1-Click Invite Link Copy Button
+  const copyInviteBtn = document.getElementById('btn-copy-invite');
+  if (copyInviteBtn) {
+    copyInviteBtn.addEventListener('click', () => {
+      const code = OnlineNet.getRoomCode();
+      if (!code) return;
+      const baseUrl = window.location.href.split('?')[0];
+      const inviteUrl = `${baseUrl}?room=${code}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(inviteUrl).then(() => {
+          showToast(`🔗 초대 링크 복사 완료! 친구가 열면 방 [${code}]에 자동 접속됩니다!`, 'good');
+        }).catch(() => {
+          showToast(`방 코드: ${code} (주소 뒤에 ?room=${code})`, 'good');
+        });
+      } else {
+        showToast(`방 코드: ${code} (주소 뒤에 ?room=${code})`, 'good');
+      }
+    });
+  }
+
+  // Auto-join immediately if opened via ?room=XXXX invite link!
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const autoRoom = params.get('room');
+    if (autoRoom) {
+      document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('active', b.dataset.mode === 'online'));
+      playMode = 'online';
+      coopHintEl.classList.add('hidden');
+      onlinePanelEl.classList.remove('hidden');
+      inputRoomCodeEl.value = autoRoom;
+      setTimeout(() => startJoinOnline(autoRoom), 300);
+    }
+  } catch {}
 
   // Hotbar & Crafting Events
   document.querySelectorAll('.weapon-slot').forEach((slot) => {

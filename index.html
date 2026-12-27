@@ -70,7 +70,10 @@
             <span id="boss-hp-text" class="boss-hp-text">1200 / 1200</span>
           </div>
         </div>
-        <div id="room-badge" class="room-badge hidden">🌐 온라인 방 코드: <strong id="room-code-display">----</strong> <span id="room-status-text">(대기중)</span></div>
+        <div id="room-badge" class="room-badge hidden">
+          🌐 방 코드: <strong id="room-code-display">----</strong> <span id="room-status-text">(대기중)</span>
+          <button id="btn-copy-invite" class="copy-invite-btn" title="친구에게 보낼 바로 참가 링크 복사">🔗 초대 링크</button>
+        </div>
         <div id="p2-hud" class="p2-panel hidden">
           <div class="p2-header">
             <span>🧡 2P 파트너</span>
@@ -408,8 +411,8 @@
   <script src="peerjs.min.js"></script>
   <script src="audio.js?v=weapons12"></script>
   <script src="map.js?v=weapons12"></script>
-  <script src="net.js?v=weapons12"></script>
+  <script src="net.js?v=fastmp"></script>
   <script src="models3d.js?v=bosszone"></script>
-  <script src="game3d.js?v=bosszone"></script>
+  <script src="game3d.js?v=fastmp"></script>
 </body>
 </html>
