@@ -941,6 +941,31 @@
     return getBossesAliveCount() > 0;
   }
 
+  function isInBossTerritory(boss, px, py) {
+    if (!boss) return false;
+    if (boss.id === 'cityBoss') {
+      return inEllipse(px, py, ZONES.ruinedCity.x, ZONES.ruinedCity.y, ZONES.ruinedCity.rx, ZONES.ruinedCity.ry);
+    }
+    if (boss.id === 'titanBoss') {
+      return inEllipse(px, py, ZONES.radZone.x, ZONES.radZone.y, ZONES.radZone.rx, ZONES.radZone.ry);
+    }
+    if (boss.id === 'mechaBoss') {
+      return inEllipse(px, py, ZONES.nuclearLab.x, ZONES.nuclearLab.y, ZONES.nuclearLab.rx, ZONES.nuclearLab.ry);
+    }
+    // krakenBoss: coastal boss arena around (960, 1740), radius 400
+    return Math.hypot(px - boss.homeX, py - boss.homeY) <= 400;
+  }
+
+  function tryMoveBossInTerritory(boss, dx, dy) {
+    const prevX = boss.x;
+    const prevY = boss.y;
+    tryMoveEntity(boss, dx, dy, true);
+    if (!isInBossTerritory(boss, boss.x, boss.y)) {
+      boss.x = prevX;
+      boss.y = prevY;
+    }
+  }
+
   // ==================== PLAYER ACTIONS & CRAFTING ====================
   function formatRecipe(woodCost, scrapCost) {
     const parts = [];
@@ -2612,35 +2637,46 @@
         continue;
       }
 
-      // Giant 3D Boss AI (3 Patterns: Ground Slam Shockwave, Plasma Barrage, Titan Charge!)
+      // Giant 3D Boss AI — ONLY detects & fights players inside its own territory!
       if (e.isBoss) {
         if (e.mesh.userData.halo) e.mesh.userData.halo.rotation.z += dt * (e.enraged ? 3.5 : 1.8);
         if (e.mesh.userData.chestCore) e.mesh.userData.chestCore.scale.setScalar(1 + Math.sin(gameTime * 6) * 0.14);
 
         if (Math.hypot(e.vx, e.vy) > 4) {
-          tryMoveEntity(e, e.vx * dt, e.vy * dt, true);
+          tryMoveBossInTerritory(e, e.vx * dt, e.vy * dt);
           e.vx *= Math.pow(0.05, dt);
           e.vy *= Math.pow(0.05, dt);
         }
 
-        const targetInBase = targetP ? Math.hypot(targetP.x - ZONES.base.x, targetP.y - ZONES.base.y) <= ZONES.base.r : true;
-        if (targetP && distToTarget < e.aggro && !targetInBase) {
-          const a = Math.atan2(targetP.y - e.y, targetP.x - e.x);
+        // Find closest alive player who is INSIDE this boss's own territory
+        let zoneTarget = null;
+        let zoneDist = Infinity;
+        for (const p of activePlayers) {
+          if (!isInBossTerritory(e, p.x, p.y)) continue;
+          const pd = Math.hypot(p.x - e.x, p.y - e.y);
+          if (pd < zoneDist) {
+            zoneDist = pd;
+            zoneTarget = p;
+          }
+        }
+
+        if (zoneTarget) {
+          const a = Math.atan2(zoneTarget.y - e.y, zoneTarget.x - e.x);
           if (e.chargeTimer > 0) {
             e.chargeTimer -= dt;
-            tryMoveEntity(e, e.chargeVx * dt, e.chargeVy * dt, true);
+            tryMoveBossInTerritory(e, e.chargeVx * dt, e.chargeVy * dt);
             if (Math.random() < 0.7) {
-              spawnParticles3D(e.x, e.y, 2.5, e.enraged ? 0xef4444 : 0xa3e635, 2, 7);
+              spawnParticles3D(e.x, e.y, 2.5, e.enraged ? 0xef4444 : e.hex || 0xa3e635, 2, 7);
             }
           } else {
             e.facing = a;
             const moveSpd = e.speed * (e.enraged ? 1.32 : 1.0);
-            tryMoveEntity(e, Math.cos(a) * moveSpd * dt, Math.sin(a) * moveSpd * dt, true);
+            tryMoveBossInTerritory(e, Math.cos(a) * moveSpd * dt, Math.sin(a) * moveSpd * dt);
             e.walkCycle += dt * (e.enraged ? 8 : 5.5);
           }
 
-          if (distToTarget < targetP.r + e.r + 6 && targetP.zHeight < 3.0) {
-            hurtActor(targetP, e.dmg, '최종 보스 「방사능 거신」의 공격에 쓰러졌습니다.');
+          if (zoneDist < zoneTarget.r + e.r + 6 && zoneTarget.zHeight < 3.0) {
+            hurtActor(zoneTarget, e.dmg, `${e.name}의 공격에 쓰러졌습니다.`);
           }
 
           // Boss Special Skills
@@ -2707,16 +2743,24 @@
             }
           }
         } else {
-          // Patrol inside Radiation Zone
+          // Player left Boss territory: stop charging & calmly patrol inside own territory!
+          e.chargeTimer = 0;
           e.wanderTimer -= dt;
-          if (e.wanderTimer <= 0) {
-            e.wanderTimer = 2.2 + Math.random() * 2.0;
-            const dHome = Math.hypot(e.homeX - e.x, e.homeY - e.y);
-            e.wanderAngle = dHome > 180 ? Math.atan2(e.homeY - e.y, e.homeX - e.x) : Math.random() * Math.PI * 2;
+          const dHome = Math.hypot(e.homeX - e.x, e.homeY - e.y);
+          if (dHome > 180) {
+            e.wanderAngle = Math.atan2(e.homeY - e.y, e.homeX - e.x);
+            e.facing = e.wanderAngle;
+            tryMoveEntity(e, Math.cos(e.wanderAngle) * e.speed * 0.65 * dt, Math.sin(e.wanderAngle) * e.speed * 0.65 * dt, true);
+            e.walkCycle += dt * 4.5;
+          } else {
+            if (e.wanderTimer <= 0) {
+              e.wanderTimer = 2.2 + Math.random() * 2.0;
+              e.wanderAngle = Math.random() * Math.PI * 2;
+            }
+            e.facing = e.wanderAngle;
+            tryMoveBossInTerritory(e, Math.cos(e.wanderAngle) * e.speed * 0.32 * dt, Math.sin(e.wanderAngle) * e.speed * 0.32 * dt);
+            e.walkCycle += dt * 3;
           }
-          e.facing = e.wanderAngle;
-          tryMoveEntity(e, Math.cos(e.wanderAngle) * e.speed * 0.35 * dt, Math.sin(e.wanderAngle) * e.speed * 0.35 * dt, true);
-          e.walkCycle += dt * 3;
         }
 
         // Boss 3D Animation
@@ -3075,15 +3119,13 @@
       : '✅ 👑 모든 3D 보스 4종 처치 완료!';
     missionBossEl.classList.toggle('done', bossesLeft === 0);
 
-    // Dynamic Boss HP Bar HUD (shows the closest active Boss!)
+    // Dynamic Boss HP Bar HUD (ONLY shows when player enters that Boss's territory!)
     let activeBoss = null;
-    let bestBossDist = 760;
     for (const e of enemies) {
       if (!e.isBoss) continue;
-      const bd = Math.hypot(e.x - local.x, e.y - local.y);
-      if (bd < bestBossDist) {
-        bestBossDist = bd;
+      if (isInBossTerritory(e, local.x, local.y)) {
         activeBoss = e;
+        break;
       }
     }
     if (activeBoss) {

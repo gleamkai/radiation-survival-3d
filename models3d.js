@@ -348,6 +348,16 @@ const Models3D = (() => {
     baseRing.position.set(mapTo3DX(ZONES.base.x), 0.14, mapTo3DZ(ZONES.base.y));
     worldGroup.add(baseRing);
 
+    // Kraken Boss Territory Ring (서쪽 해안 보스 구역 경계)
+    const krakenRingGeo = new THREE.RingGeometry(39.4, 40.0, 42);
+    krakenRingGeo.rotateX(-Math.PI / 2);
+    const krakenRing = new THREE.Mesh(
+      krakenRingGeo,
+      new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.48, side: THREE.DoubleSide })
+    );
+    krakenRing.position.set(mapTo3DX(960), 0.14, mapTo3DZ(1740));
+    worldGroup.add(krakenRing);
+
     const campfireGroup = new THREE.Group();
     const log1 = makeCyl(0.22, 0.22, 2.2, 8, mats.darkWood);
     log1.rotation.z = Math.PI / 2;
